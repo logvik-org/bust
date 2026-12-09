@@ -24,12 +24,15 @@ bust runs on Python 3.9 to 3.14. mypy checks against 3.9.
 | `mypy bust` | Type-check the package |
 | `pre-commit run --all-files` | Run black and the whitespace, tab and line-ending checks |
 | `sphinx-build -W --keep-going -b html docs docs/_build/html` | Build this site, failing on any warning |
+| `python bench/generation_time.py` | Time the VHDL generation of `example/example_axi.json` and fail if it is more than twice as slow as `bench/generation_time_baseline.json` |
 
 CI runs mypy and the tests on Python 3.9 to 3.14 (plus the next Python while it
 is in pre-release), builds the docs, builds the package and smoke-tests the
 wheel, checks that the wheel generates the same files under Pyodide as under
 CPython, runs the pre-commit hooks and simulates the generated VHDL. A pull
 request needs all of it green.
+
+When a change to `bust/` makes generation slower or faster on purpose, run `python bench/generation_time.py --update` on Python 3.13 and commit the new baseline. CI compares against it on Python 3.13, and fails only if the median of 20 runs is over twice the baseline in three attempts in a row.
 
 To run the Pyodide check locally, with Node.js 18 or newer:
 

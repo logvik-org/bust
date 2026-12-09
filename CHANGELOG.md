@@ -9,6 +9,9 @@ the git log and on [PyPI](https://pypi.org/project/bust/#history).
 
 ## [Unreleased]
 
+### Changed
+- bust compiles each template once per process instead of on every call. Generating the VHDL of a register map again in the same process takes a few milliseconds instead of about 160 ms.
+
 ## [1.1.0]
 
 ### Added
