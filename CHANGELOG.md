@@ -9,6 +9,9 @@ the git log and on [PyPI](https://pypi.org/project/bust/#history).
 
 ## [Unreleased]
 
+### Added
+- An RTL benchmark page in the documentation with the LUT, FF and Fmax numbers of the generated RTL on the hdl-registers benchmark map and on a map with every access mode on all six buses, measured with open-source tools, and how to reproduce them.
+
 ## [1.1.0]
 
 ### Added
