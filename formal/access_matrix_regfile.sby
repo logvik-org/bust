@@ -1,0 +1,22 @@
+[tasks]
+bmc
+prove
+
+[options]
+bmc: mode bmc
+bmc: depth 20
+prove: mode prove
+prove: depth 4
+
+[engines]
+smtbmc yices
+
+[script]
+ghdl --std=08 -fpsl access_matrix_localbus_pkg.vhd access_matrix_regfile_pkg.vhd access_matrix_regfile.vhd access_matrix_regfile.psl -e access_matrix_regfile
+prep -top access_matrix_regfile
+
+[files]
+../example/example_access_matrix/hdl/access_matrix_localbus_pkg.vhd
+../example/example_access_matrix/hdl/access_matrix_regfile_pkg.vhd
+../example/example_access_matrix/hdl/access_matrix_regfile.vhd
+access_matrix_regfile.psl

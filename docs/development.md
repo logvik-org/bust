@@ -74,6 +74,14 @@ make help       # list every target
 simulations when files under `sim/`, `hdl/` or the generated example VHDL
 change, and for every release.
 
+## Formal proofs
+
+`formal/` holds SymbiYosys jobs that prove properties of the generated VHDL. The properties are PSL, in `.psl` files bound to the RTL as vunits, never inline in the RTL. The `Formal` workflow runs every job when the VHDL templates, the example VHDL or `formal/` change. To run them locally, put the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) on `PATH` (CI uses the release pinned in `.github/actions/oss-cad-suite/action.yml`) and run:
+
+```bash
+formal/run_formal.sh
+```
+
 ## Documentation
 
 This site is built with Sphinx from the Markdown pages in `docs/` and published

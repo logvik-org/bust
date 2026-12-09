@@ -1,0 +1,47 @@
+name: OSS CAD Suite
+description: Install a pinned OSS CAD Suite release (GHDL, Yosys with the GHDL plugin, nextpnr, SymbiYosys and solvers) and put it on PATH.
+
+inputs:
+  release:
+    description: Release tag of YosysHQ/oss-cad-suite-build. Change it, with sha256, in this file only, so every workflow uses the same tools.
+    default: "2026-12-01"
+  sha256:
+    description: SHA-256 of the linux-x64 archive of that release.
+    default: "0c8a46ef2026f4672916534f2c417c55eb378988ad5961bb01b9c09ff7c1bb93"
+
+runs:
+  using: composite
+  steps:
+    - id: asset
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+      run: |
+        echo "name=oss-cad-suite-linux-x64-${RELEASE//-/}.tgz" >> "$GITHUB_OUTPUT"
+        echo "dir=$RUNNER_TEMP/oss-cad-suite" >> "$GITHUB_OUTPUT"
+
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.asset.outputs.dir }}
+        key: ${{ steps.asset.outputs.name }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        ASSET: ${{ steps.asset.outputs.name }}
+        SHA256: ${{ inputs.sha256 }}
+      run: |
+        curl --fail --silent --show-error --location --retry 3 \
+          --output "$RUNNER_TEMP/$ASSET" \
+          "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$RELEASE/$ASSET"
+        echo "$SHA256  $RUNNER_TEMP/$ASSET" | sha256sum --check
+        tar -xzf "$RUNNER_TEMP/$ASSET" -C "$RUNNER_TEMP"
+        rm "$RUNNER_TEMP/$ASSET"
+
+    - shell: bash
+      run: |
+        echo "${{ steps.asset.outputs.dir }}/bin" >> "$GITHUB_PATH"
+        "${{ steps.asset.outputs.dir }}/bin/yosys" -V
+        "${{ steps.asset.outputs.dir }}/bin/ghdl" --version | head -n 1
