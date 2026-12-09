@@ -12,6 +12,7 @@ prove: depth 4
 smtbmc yices
 
 [script]
+plugin -i ghdl
 ghdl --std=08 -fpsl access_matrix_localbus_pkg.vhd access_matrix_regfile_pkg.vhd access_matrix_regfile.vhd access_matrix_regfile.psl -e access_matrix_regfile
 prep -top access_matrix_regfile
 
