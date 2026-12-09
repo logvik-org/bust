@@ -12,6 +12,7 @@ from bust.core.bus import Bus
 from bust.core.module import Module
 from bust.generation import generate_output
 from bust.settings import Settings
+from bust.stamp import register_map_hash
 from bust.utils.json_utils import json_parser
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(__file__))
@@ -44,7 +45,7 @@ def _generate(out_dir, force_ow=True, replace_top=False, gen_doc=False):
         "gen_localbus": True,
     }
     module = Module(cfg["module"], bus, settings)
-    generate_output(settings, module, gen_settings)
+    generate_output(settings, module, gen_settings, register_map_hash(cfg))
 
 
 def _read(path):

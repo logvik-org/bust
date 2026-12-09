@@ -1,0 +1,154 @@
+"""write_files writes only what changed and keeps files that were edited by hand."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+import bust.generation
+from bust.exceptions import EditedOutputError
+from bust.generation import write_files
+from bust.stamp import apply_stamp, is_edited, read_stamp
+
+_EXAMPLE = Path(__file__).resolve().parent.parent / "example" / "example_axi.json"
+_HDL = "example_axi/hdl"
+
+
+@pytest.fixture
+def register_map(tmp_path):
+    path = tmp_path / "example_axi.json"
+    shutil.copy(_EXAMPLE, path)
+    return path
+
+
+def _change_description(register_map, description):
+    data = json.loads(register_map.read_text())
+    data["module"]["description"] = description
+    register_map.write_text(json.dumps(data))
+
+
+def test_first_run_writes_every_file_and_second_run_none(register_map, tmp_path):
+    written = write_files(str(register_map))
+
+    assert len(written) == 12
+    assert write_files(str(register_map)) == []
+
+
+def test_unchanged_map_is_checked_without_rendering(register_map, monkeypatch):
+    write_files(str(register_map))
+
+    def fail(*args, **kwargs):
+        raise AssertionError("rendered an unchanged register map")
+
+    monkeypatch.setattr(bust.generation, "_render_unstamped", fail)
+
+    assert write_files(str(register_map)) == []
+
+
+def test_unchanged_file_keeps_its_time_and_mtime(register_map, tmp_path, monkeypatch):
+    write_files(str(register_map))
+    regfile = tmp_path / _HDL / "example_axi_regfile.vhd"
+    mtime = regfile.stat().st_mtime_ns
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "86400")
+    monkeypatch.setattr(bust.generation, "_is_up_to_date", lambda *args: False)
+
+    assert write_files(str(register_map)) == []
+    assert regfile.stat().st_mtime_ns == mtime
+    assert read_stamp(regfile.read_text()).time == "1970-01-01 00:00"
+
+
+def test_map_change_keeps_the_time_of_files_whose_content_did_not_change(
+    register_map, tmp_path, monkeypatch
+):
+    write_files(str(register_map))
+    localbus_pkg = tmp_path / _HDL / "example_axi_localbus_pkg.vhd"
+    old_stamp = read_stamp(localbus_pkg.read_text())
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "86400")
+    _change_description(register_map, "A new description.")
+
+    write_files(str(register_map))
+
+    new_stamp = read_stamp(localbus_pkg.read_text())
+    assert new_stamp.map_hash != old_stamp.map_hash
+    assert new_stamp.time == old_stamp.time
+    markdown = tmp_path / "example_axi/doc/example_axi.md"
+    assert read_stamp(markdown.read_text()).time == "1970-01-02 00:00"
+
+
+def test_edited_file_is_refused_and_the_others_are_written(register_map, tmp_path):
+    write_files(str(register_map))
+    regfile = tmp_path / _HDL / "example_axi_regfile.vhd"
+    edited = regfile.read_text().replace("p_write", "p_write_mine")
+    regfile.write_text(edited)
+    _change_description(register_map, "A new description.")
+
+    with pytest.raises(EditedOutputError) as error:
+        write_files(str(register_map))
+
+    assert error.value.paths == [str(regfile)]
+    assert regfile.read_text() == edited
+    markdown = tmp_path / "example_axi/doc/example_axi.md"
+    assert "A new description." in markdown.read_text()
+
+
+def test_force_overwrites_an_edited_file(register_map, tmp_path):
+    write_files(str(register_map))
+    regfile = tmp_path / _HDL / "example_axi_regfile.vhd"
+    regfile.write_text(regfile.read_text() + "-- mine\n")
+
+    written = write_files(str(register_map), force=True)
+
+    assert written == [str(regfile)]
+    assert "-- mine" not in regfile.read_text()
+
+
+def test_file_without_stamp_is_refused(register_map, tmp_path):
+    write_files(str(register_map))
+    header = tmp_path / "example_axi/header/example_axi.h"
+    header.write_text("/* not from bust */\n")
+    (tmp_path / _HDL / "example_axi_regfile.vhd").unlink()
+
+    with pytest.raises(EditedOutputError):
+        write_files(str(register_map))
+
+    assert header.read_text() == "/* not from bust */\n"
+    assert (tmp_path / _HDL / "example_axi_regfile.vhd").is_file()
+
+
+def test_new_bust_version_rewrites_every_file(register_map, monkeypatch):
+    write_files(str(register_map))
+    monkeypatch.setattr("bust.jinja_utils.environment.__VERSION__", "9.9.9")
+
+    assert len(write_files(str(register_map))) == 11
+
+
+def test_edited_top_level_is_never_touched(register_map, tmp_path):
+    write_files(str(register_map))
+    top = tmp_path / _HDL / "example_axi.vhd"
+    top.write_text("-- mine\n")
+    _change_description(register_map, "A new description.")
+
+    write_files(str(register_map), force=True)
+
+    assert top.read_text() == "-- mine\n"
+
+
+def test_options_leave_out_headers_and_documentation(register_map):
+    written = write_files(str(register_map), headers=False, documentation=False)
+
+    assert [path.rsplit(".", 1)[1] for path in written] == ["vhd"] * 6
+
+
+def test_stamp_detects_edits():
+    stamped = apply_stamp(
+        "-- Generated by bust v1.0 @bust-time@, @bust-hashes@\nbody @bust-time@\n",
+        "0123456789abcdef",
+        "2026-12-09 21:14",
+    )
+    stamp = read_stamp(stamped)
+
+    assert stamp.time == "2026-12-09 21:14"
+    assert stamped.endswith("body 2026-12-09 21:14\n")
+    assert not is_edited(stamped, stamp)
+    assert is_edited(stamped.replace("body", "Body"), stamp)

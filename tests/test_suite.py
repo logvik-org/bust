@@ -9,6 +9,7 @@ from bust.settings import Settings
 from bust.generators.documentation_generator import DocumentationGenerator
 from bust.generators.header_generator import HeaderGenerator
 from bust.generators.factory import GeneratorFactory
+from bust.stamp import apply_stamp, current_time, register_map_hash
 
 # BUST_UPDATE_GOLDENS=1 rewrites the committed example outputs from the current
 # generator instead of comparing against them. Review the diff before committing.
@@ -72,12 +73,17 @@ class Test_Suite(unittest.TestCase):
         self.logger = logging.getLogger(__name__)
 
     def _assert_matches(self, generated, path, label):
+        # Each golden directory example/example_<name>/ holds the output of
+        # example/example_<name>.json, whose hash goes into the stamp.
+        golden_dir = path.split("/")[1]
+        map_hash = register_map_hash(json_parser(f"example/{golden_dir}.json"))
+        stamped = apply_stamp(generated, map_hash, current_time())
         if _UPDATE_GOLDENS:
             with open(path, "w") as f:
-                f.write(generated)
+                f.write(stamped)
             return
         with open(path) as f:
-            self.assertEqual(generated, f.read(), label)
+            self.assertEqual(stamped, f.read(), label)
 
     ############## Local-bus HDL Testing ##################
 

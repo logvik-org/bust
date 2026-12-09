@@ -61,14 +61,37 @@ def test_file_without_settings_generates(tmp_path):
     assert (tmp_path / "out" / "timer" / "hdl" / "timer.vhd").is_file()
 
 
-def test_existing_output_without_terminal_asks_for_force(tmp_path):
+def test_second_run_without_terminal_leaves_files_untouched(tmp_path):
     path = _write_register_map(tmp_path)
     _run_bust(tmp_path, str(path), "-o", "out", "-p")
+    regfile = tmp_path / "out" / "timer" / "hdl" / "timer_regfile.vhd"
+    before = regfile.stat().st_mtime_ns
+
+    code, output = _run_bust(tmp_path, str(path), "-o", "out", "-p")
+
+    assert code == 0, output
+    assert "Wrote 0 of 12 files." in output
+    assert regfile.stat().st_mtime_ns == before
+
+
+def test_edited_file_is_kept_until_force(tmp_path):
+    path = _write_register_map(tmp_path)
+    _run_bust(tmp_path, str(path), "-o", "out", "-p")
+    regfile = tmp_path / "out" / "timer" / "hdl" / "timer_regfile.vhd"
+    edited = regfile.read_text() + "-- my change\n"
+    regfile.write_text(edited)
 
     code, output = _run_bust(tmp_path, str(path), "-o", "out", "-p")
 
     assert code == 1
-    assert "Run bust with -f to overwrite it." in output
+    assert "timer_regfile.vhd was edited, so bust did not overwrite it." in output
+    assert "Run bust with -f to overwrite them." in output
+    assert regfile.read_text() == edited
+
+    code, output = _run_bust(tmp_path, str(path), "-o", "out", "-p", "-f")
+
+    assert code == 0, output
+    assert "-- my change" not in regfile.read_text()
 
 
 def test_save_addresses_with_force_changes_only_addresses(tmp_path):

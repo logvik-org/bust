@@ -19,6 +19,7 @@ from bust.generators.factory import GeneratorFactory
 from bust.generators.vhdl.address_checks import AddressChecks
 from bust.generation import generate_output
 from bust.settings import Settings
+from bust.stamp import apply_stamp, current_time, register_map_hash
 from bust.utils.json_utils import json_parser
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(__file__))
@@ -48,6 +49,13 @@ _IPBUS_TB_GOLDEN = os.path.join(
 _IPBUS_TOP_GOLDEN = os.path.join(
     _REPO_ROOT, "example", "example_prototype", "hdl", "prototype_ipbus.vhd"
 )
+
+
+def _stamped(generated):
+    """`generated` as the goldens hold it, stamped with the prototype map."""
+    with open(_EXAMPLE) as fp:
+        map_hash = register_map_hash(json.load(fp))
+    return apply_stamp(generated, map_hash, current_time())
 
 
 def _build_module():
@@ -102,13 +110,13 @@ def test_localbus_package_matches_golden():
         _REPO_ROOT, "example", "example_prototype", "hdl", "prototype_localbus_pkg.vhd"
     )
     with open(golden) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_regfile_package_matches_golden():
     generated = GeneratorFactory.generate_regfile_package_vhdl(_build_module())
     with open(_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_regfile_package_matches_verified_prototype():
@@ -120,31 +128,31 @@ def test_regfile_package_matches_verified_prototype():
 def test_regfile_entity_matches_golden():
     generated = GeneratorFactory.generate_regfile_vhdl(_build_module())
     with open(_ENTITY_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_axi_endpoint_matches_golden():
     generated = GeneratorFactory.generate_axi_endpoint_vhdl(_build_module())
     with open(_AXI_ENDPOINT_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_ipb_endpoint_matches_golden():
     generated = GeneratorFactory.generate_ipb_endpoint_vhdl(_build_module())
     with open(_IPB_ENDPOINT_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_module_top_matches_golden():
     generated = GeneratorFactory.generate_module_top_vhdl(_build_module())
     with open(_MODULE_TOP_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_axi_testbench_matches_golden():
     generated = GeneratorFactory.generate_localbus_axi_testbench_vhdl(_build_module())
     with open(_AXI_TB_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_ipbus_testbench_matches_golden():
@@ -152,13 +160,13 @@ def test_ipbus_testbench_matches_golden():
         _build_ipbus_module()
     )
     with open(_IPBUS_TB_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def test_ipbus_module_top_matches_golden():
     generated = GeneratorFactory.generate_module_top_vhdl(_build_ipbus_module())
     with open(_IPBUS_TOP_GOLDEN) as fp:
-        assert generated == fp.read()
+        assert _stamped(generated) == fp.read()
 
 
 def _prototype_header(method):
@@ -177,7 +185,7 @@ def test_prototype_headers_match_golden():
         ("prototype.py", "generate_python_header"),
     ):
         with open(os.path.join(hdr, filename)) as fp:
-            assert _prototype_header(method) == fp.read(), filename
+            assert _stamped(_prototype_header(method)) == fp.read(), filename
 
 
 def test_prototype_c_header_surfaces_access_modes():
@@ -538,7 +546,7 @@ def _generate_only_localbus(out_dir, gen_localbus):
         "gen_header": False,
         "gen_localbus": gen_localbus,
     }
-    generate_output(settings, module, gen_settings)
+    generate_output(settings, module, gen_settings, register_map_hash(cfg))
     return os.path.join(str(out_dir), "example_axi", "hdl")
 
 

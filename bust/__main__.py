@@ -8,7 +8,7 @@ Usage:
 
 Options:
   -o DIR         Specify output directory (default: the directory of FILE)
-  -f             Force overwrite of existing files, except <module>.vhd, which is yours
+  -f             Overwrite generated files even if edited by hand, except <module>.vhd
   -d             Do not generate documentation (LaTeX, HTML, Markdown or PDF)
   -p             Do not generate PDF from LaTeX, even if pdflatex is installed
   -i             Do not generate the include header files (.h, .hpp & .py)
@@ -44,7 +44,9 @@ from bust.core.module import Module
 from bust.core.bus import Bus
 from bust.settings import Settings
 from bust.generation import generate_output
+from bust.stamp import register_map_hash
 from bust.exceptions import (
+    EditedOutputError,
     FormatError,
     InvalidAddress,
     InvalidRegister,
@@ -257,7 +259,10 @@ def _run(args):
                     exit(1)
             else:
                 try:
-                    generate_output(settings, module, gs)
+                    generate_output(settings, module, gs, register_map_hash(json_dict))
+                except EditedOutputError as e:
+                    logger.error(str(e))
+                    exit(1)
                 except Exception as e:
                     logger.error("An error occurred during output generation...")
                     logger.error(f"{type(e).__name__}: {e}")

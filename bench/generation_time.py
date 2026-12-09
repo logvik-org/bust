@@ -24,6 +24,7 @@ from pathlib import Path
 from bust.core.bus import Bus
 from bust.core.module import Module
 from bust.settings import Settings
+from bust.stamp import register_map_hash
 from bust.generation import module_outputs
 from bust.utils.json_utils import parse_json_text
 from bust.validation.schema_check import check_register_map
@@ -42,7 +43,9 @@ def generate_vhdl(register_map_text: str) -> None:
     if report.errors:
         sys.exit(f"{REGISTER_MAP} does not pass the schema check")
     module = Module(data["module"], Bus(data["bus"]), Settings(None))
-    module_outputs(module, headers=False, documentation=False)
+    module_outputs(
+        module, headers=False, documentation=False, map_hash=register_map_hash(data)
+    )
 
 
 def median_generation_ms(register_map_text: str) -> float:
