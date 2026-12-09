@@ -9,6 +9,14 @@ the git log and on [PyPI](https://pypi.org/project/bust/#history).
 
 ## [Unreleased]
 
+### Added
+- `G_OPT_FOR_FMAX`, a generic on the starter top level, every endpoint and the register file, `false` by default. With `true` the register file decodes each request into a register before it acts on it, which raises the clock frequency the module meets at the cost of one more clock cycle per access. On the hdl-registers benchmark map (ECP5 LFE5U-85F, speed grade 8, nextpnr, median of 5 seeds) the module meets 245 MHz with it instead of 125 MHz, against 257 MHz for hdl-registers.
+- The generated testbenches have a generic `G_OPT_FOR_FMAX` that they pass to the module, so the same checks run with either latency. `sim/scripts/run_sim.sh` passes `-gNAME=VALUE` to the elaboration, and CI runs every generated testbench both ways.
+
+### Changed
+- The register file decodes the address once per request, into one select per register, and reads through a mux indexed by the register. The AXI4-Lite endpoint drives the local bus for one cycle per transfer and no longer keeps a copy of the address and write data. Latency is unchanged. On the same benchmark the module meets 178 MHz instead of 125 MHz and needs 213 instead of 376 LUTs on 7-series.
+- The local bus contract is written down in Generated HDL: the register file takes a request in its first cycle, answers with one pulse on `ack` or `err` one cycle or more later, and endpoints wait for that answer instead of counting cycles.
+
 ## [1.1.0]
 
 ### Added

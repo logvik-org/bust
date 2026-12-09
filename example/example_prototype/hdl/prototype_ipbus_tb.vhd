@@ -18,6 +18,10 @@ use work.prototype_localbus_pkg.all;
 use work.prototype_regfile_pkg.all;
 
 entity prototype_tb is
+  generic (
+    -- Set at elaboration to run the same tests with the registered request.
+    G_OPT_FOR_FMAX : boolean := false
+  );
 end entity prototype_tb;
 
 architecture tb of prototype_tb is
@@ -95,7 +99,8 @@ begin
       G_CHECK_BASE_ADDRESS => true,
       G_MODULE_ADDR_WIDTH  => 6,
       G_UNMAPPED_READ_DATA => C_UNMAPPED_READ_DATA,
-      G_ERR_ON_BAD_ACCESS  => true
+      G_ERR_ON_BAD_ACCESS  => true,
+      G_OPT_FOR_FMAX       => G_OPT_FOR_FMAX
     )
     port map (
       clk     => clk,

@@ -12,7 +12,10 @@ simulation flow.
 
 ## What it checks
 
-The testbench entity is `<module>_tb`, with no ports or generics. It runs a
+The testbench entity is `<module>_tb`, with no ports. Its one generic,
+`G_OPT_FOR_FMAX`, `false` by default, goes to the module, so the same checks
+run with either latency, for example with nvc:
+`nvc -e -gG_OPT_FOR_FMAX=true <module>_tb`. It runs a
 10 ns clock and holds the module in reset for 500 ns. It sets the base address
 to 0 with `G_BASE_ADDRESS`, the base address check on with
 `G_CHECK_BASE_ADDRESS`, and `G_MODULE_ADDR_WIDTH` two bits larger than the

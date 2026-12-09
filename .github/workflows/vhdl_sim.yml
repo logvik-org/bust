@@ -344,3 +344,17 @@ jobs:
             -e WORK_ROOT=/work \
             bust-sim:ci \
             /work/sim/scripts/run_sim.sh multi_module_generated
+
+      # The generated testbenches again, with the registered request.
+      - name: Run generated testbenches with G_OPT_FOR_FMAX
+        run: |
+          for target in example_ipbus example_axi access_matrix_tb_generated \
+              prototype_tb_generated prototype_ipbus_tb_generated \
+              prototype_sbi_tb_generated prototype_avalon_tb_generated \
+              prototype_wishbone_tb_generated prototype_apb_tb_generated; do
+            docker run --rm \
+              -v "${{ github.workspace }}:/work" \
+              -e WORK_ROOT=/work \
+              bust-sim:ci \
+              /work/sim/scripts/run_sim.sh "${target}" -gG_OPT_FOR_FMAX=true
+          done

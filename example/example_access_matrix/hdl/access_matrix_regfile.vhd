@@ -17,6 +17,7 @@ entity access_matrix_regfile is
     G_MODULE_ADDR_WIDTH  : natural                       := C_ACCESS_MATRIX_MODULE_ADDR_WIDTH;
     G_UNMAPPED_READ_DATA : std_logic_vector(31 downto 0) := (others => '0');
     G_ERR_ON_BAD_ACCESS  : boolean                       := false;
+    G_OPT_FOR_FMAX       : boolean                       := false;
     G_RESET_ACTIVE_LOW   : boolean                       := false
   );
   port (
@@ -32,6 +33,228 @@ end entity access_matrix_regfile;
 architecture rtl of access_matrix_regfile is
 
   signal regs : t_access_matrix_regs := C_ACCESS_MATRIX_REGS_RESET;
+
+  type t_reg_select is record
+    plain           : std_logic;
+    status          : std_logic;
+    command         : std_logic;
+    identity        : std_logic;
+    hw_modify       : std_logic;
+    hw_set_clear    : std_logic;
+    read_effects    : std_logic;
+    write_effects   : std_logic;
+    pulses          : std_logic;
+    strobes         : std_logic;
+    enum_vector     : std_logic;
+    enum_bit        : std_logic;
+    enum_hw         : std_logic;
+    enum_swacc      : std_logic;
+    mixed_swacc     : std_logic;
+    mixed_history   : std_logic;
+    hw_status_swacc : std_logic;
+    hw_only         : std_logic;
+    irq_status      : std_logic;
+    flat_level      : std_logic;
+    flat_strobe     : std_logic;
+    flat_override   : std_logic;
+    flat_status     : std_logic;
+    flat_flag       : std_logic;
+  end record t_reg_select;
+
+  type t_request is record
+    wen      : std_logic;
+    ren      : std_logic;
+    wdata    : std_logic_vector(31 downto 0);
+    sel      : t_reg_select;
+    index    : natural range 0 to 23;
+    write_ok : boolean;
+    read_ok  : boolean;
+  end record t_request;
+
+  -- Decodes a local-bus request. wen and ren are set only in the one cycle in
+  -- which the register file acts on it, so not while is_busy. sel has one
+  -- element per register, set when the address is that register's. index is the
+  -- register's position, for the read mux. write_ok and read_ok: a register sits
+  -- at the address and, with G_ERR_ON_BAD_ACCESS, has a field software can
+  -- write or read.
+  function decode (
+    m2s     : t_lb_m2s;
+    is_busy : std_logic
+  ) return t_request is
+
+    variable reg_offset : std_logic_vector(C_ACCESS_MATRIX_MODULE_ADDR_WIDTH - 1 downto 0);
+    variable mapped     : boolean;
+    variable decoded    : t_request;
+
+  begin
+
+    reg_offset := m2s.address(C_ACCESS_MATRIX_MODULE_ADDR_WIDTH - 1 downto 0);
+    mapped     := is_mapped(reg_offset)
+                  and is_in_range(m2s.address, G_BASE_ADDRESS, G_CHECK_BASE_ADDRESS,
+                                  G_MODULE_ADDR_WIDTH);
+
+    decoded.wen      := m2s.wen and not is_busy;
+    decoded.ren      := m2s.ren and not is_busy;
+    decoded.wdata    := m2s.wdata;
+    decoded.write_ok := mapped and (is_sw_writable(reg_offset) or not G_ERR_ON_BAD_ACCESS);
+    decoded.read_ok  := mapped and (is_sw_readable(reg_offset) or not G_ERR_ON_BAD_ACCESS);
+    decoded.index    := 0;
+
+    decoded.sel.plain           := '0';
+    decoded.sel.status          := '0';
+    decoded.sel.command         := '0';
+    decoded.sel.identity        := '0';
+    decoded.sel.hw_modify       := '0';
+    decoded.sel.hw_set_clear    := '0';
+    decoded.sel.read_effects    := '0';
+    decoded.sel.write_effects   := '0';
+    decoded.sel.pulses          := '0';
+    decoded.sel.strobes         := '0';
+    decoded.sel.enum_vector     := '0';
+    decoded.sel.enum_bit        := '0';
+    decoded.sel.enum_hw         := '0';
+    decoded.sel.enum_swacc      := '0';
+    decoded.sel.mixed_swacc     := '0';
+    decoded.sel.mixed_history   := '0';
+    decoded.sel.hw_status_swacc := '0';
+    decoded.sel.hw_only         := '0';
+    decoded.sel.irq_status      := '0';
+    decoded.sel.flat_level      := '0';
+    decoded.sel.flat_strobe     := '0';
+    decoded.sel.flat_override   := '0';
+    decoded.sel.flat_status     := '0';
+    decoded.sel.flat_flag       := '0';
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_PLAIN_OFFSET) then
+      decoded.sel.plain := '1';
+      decoded.index     := 0;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_STATUS_OFFSET) then
+      decoded.sel.status := '1';
+      decoded.index      := 1;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_COMMAND_OFFSET) then
+      decoded.sel.command := '1';
+      decoded.index       := 2;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_IDENTITY_OFFSET) then
+      decoded.sel.identity := '1';
+      decoded.index        := 3;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_MODIFY_OFFSET) then
+      decoded.sel.hw_modify := '1';
+      decoded.index         := 4;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_SET_CLEAR_OFFSET) then
+      decoded.sel.hw_set_clear := '1';
+      decoded.index            := 5;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_READ_EFFECTS_OFFSET) then
+      decoded.sel.read_effects := '1';
+      decoded.index            := 6;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_WRITE_EFFECTS_OFFSET) then
+      decoded.sel.write_effects := '1';
+      decoded.index             := 7;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_PULSES_OFFSET) then
+      decoded.sel.pulses := '1';
+      decoded.index      := 8;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_STROBES_OFFSET) then
+      decoded.sel.strobes := '1';
+      decoded.index       := 9;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_VECTOR_OFFSET) then
+      decoded.sel.enum_vector := '1';
+      decoded.index           := 10;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_BIT_OFFSET) then
+      decoded.sel.enum_bit := '1';
+      decoded.index        := 11;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_HW_OFFSET) then
+      decoded.sel.enum_hw := '1';
+      decoded.index       := 12;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_SWACC_OFFSET) then
+      decoded.sel.enum_swacc := '1';
+      decoded.index          := 13;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_SWACC_OFFSET) then
+      decoded.sel.mixed_swacc := '1';
+      decoded.index           := 14;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_HISTORY_OFFSET) then
+      decoded.sel.mixed_history := '1';
+      decoded.index             := 15;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_STATUS_SWACC_OFFSET) then
+      decoded.sel.hw_status_swacc := '1';
+      decoded.index               := 16;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_ONLY_OFFSET) then
+      decoded.sel.hw_only := '1';
+      decoded.index       := 17;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_IRQ_STATUS_OFFSET) then
+      decoded.sel.irq_status := '1';
+      decoded.index          := 18;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_LEVEL_OFFSET) then
+      decoded.sel.flat_level := '1';
+      decoded.index          := 19;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_STROBE_OFFSET) then
+      decoded.sel.flat_strobe := '1';
+      decoded.index           := 20;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_OVERRIDE_OFFSET) then
+      decoded.sel.flat_override := '1';
+      decoded.index             := 21;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_STATUS_OFFSET) then
+      decoded.sel.flat_status := '1';
+      decoded.index           := 22;
+    end if;
+
+    if mapped and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_FLAG_OFFSET) then
+      decoded.sel.flat_flag := '1';
+      decoded.index         := 23;
+    end if;
+
+    return decoded;
+
+  end function decode;
+
+  -- The request the register file acts on: lb_m2s decoded in the same cycle,
+  -- or with G_OPT_FOR_FMAX, decoded and registered.
+  signal req : t_request;
+
+  -- The register file answers in this cycle.
+  signal answered : std_logic;
 
   signal rdata                         : std_logic_vector(31 downto 0) := (others => '0');
   signal wr_ack                        : std_logic                     := '0';
@@ -80,14 +303,37 @@ begin
     report "G_BASE_ADDRESS must be a multiple of 2**G_MODULE_ADDR_WIDTH"
     severity failure;
 
+  answered <= wr_ack or wr_err or rd_ack or rd_err;
+
+  g_request : if G_OPT_FOR_FMAX generate
+
+    -- One cycle more per access, so that the decode and the read mux start from
+    -- registers. The endpoint holds the request until the answer, so it is
+    -- taken again only once both the action cycle and the answer have passed.
+    p_request : process (clk) is
+    begin
+
+      if rising_edge(clk) then
+        req <= decode(lb_m2s, answered or req.wen or req.ren);
+
+        if reset = C_RESET_LEVEL then
+          req.wen <= '0';
+          req.ren <= '0';
+        end if;
+      end if;
+
+    end process p_request;
+
+  else generate
+
+    -- The endpoint holds the request until the answer, so it is not taken
+    -- again in the answer cycle.
+    req <= decode(lb_m2s, answered);
+
+  end generate g_request;
+
   -- Same-cycle precedence: hwclr > hwset > we/wel write > software write or onread.
   p_write : process (clk) is
-
-    variable reg_offset : std_logic_vector(C_ACCESS_MATRIX_MODULE_ADDR_WIDTH - 1 downto 0);
-    variable mapped     : boolean; -- a register sits at this address
-    variable sw_write   : boolean; -- a new software write to a register
-    variable rd_service : boolean; -- a new software read from a register
-
   begin
 
     if rising_edge(clk) then
@@ -109,19 +355,10 @@ begin
         wr_ack <= '0';
         wr_err <= '0';
 
-        reg_offset := lb_m2s.address(C_ACCESS_MATRIX_MODULE_ADDR_WIDTH - 1 downto 0);
-        mapped     := is_in_range(lb_m2s.address, G_BASE_ADDRESS, G_CHECK_BASE_ADDRESS,
-                                  G_MODULE_ADDR_WIDTH)
-                      and is_mapped(reg_offset);
-
-        -- wen and ren stay high until ack or err, so act only while neither is set.
-        sw_write   := lb_m2s.wen = '1' and wr_ack = '0' and wr_err = '0' and mapped;
-        rd_service := lb_m2s.ren = '1' and rd_ack = '0' and rd_err = '0' and mapped;
-
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_PLAIN_OFFSET) then
-          regs.plain.flag    <= lb_m2s.wdata(0);
-          regs.plain.level   <= lb_m2s.wdata(3 downto 1);
-          regs.plain.scratch <= lb_m2s.wdata(7 downto 4);
+        if req.wen = '1' and req.sel.plain = '1' then
+          regs.plain.flag    <= req.wdata(0);
+          regs.plain.level   <= req.wdata(3 downto 1);
+          regs.plain.scratch <= req.wdata(7 downto 4);
         end if;
 
         if from_hw.status.count.we = '1' then
@@ -132,22 +369,22 @@ begin
           regs.status.fault <= from_hw.status.fault.value;
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_COMMAND_OFFSET) then
-          regs.command.opcode <= lb_m2s.wdata(3 downto 0);
+        if req.wen = '1' and req.sel.command = '1' then
+          regs.command.opcode <= req.wdata(3 downto 0);
         end if;
 
         if from_hw.hw_modify.override.we = '1' then
           regs.hw_modify.override <= from_hw.hw_modify.override.value;
-        elsif sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_MODIFY_OFFSET) then
-          regs.hw_modify.override <= lb_m2s.wdata(3 downto 0);
+        elsif req.wen = '1' and req.sel.hw_modify = '1' then
+          regs.hw_modify.override <= req.wdata(3 downto 0);
         end if;
 
         if from_hw.hw_modify.sticky.clr = '1' then
           regs.hw_modify.sticky <= '0';
         elsif from_hw.hw_modify.sticky.set = '1' then
           regs.hw_modify.sticky <= '1';
-        elsif sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_MODIFY_OFFSET) then
-          regs.hw_modify.sticky <= lb_m2s.wdata(4);
+        elsif req.wen = '1' and req.sel.hw_modify = '1' then
+          regs.hw_modify.sticky <= req.wdata(4);
         end if;
 
         regs.hw_set_clear.set_only <= from_hw.hw_set_clear.set_only.value;
@@ -158,70 +395,70 @@ begin
 
         if from_hw.hw_set_clear.clr_only.clr = '1' then
           regs.hw_set_clear.clr_only <= '0';
-        elsif sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_SET_CLEAR_OFFSET) then
-          regs.hw_set_clear.clr_only <= lb_m2s.wdata(4);
+        elsif req.wen = '1' and req.sel.hw_set_clear = '1' then
+          regs.hw_set_clear.clr_only <= req.wdata(4);
         end if;
 
         -- read_effects onread effects.
-        if rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_READ_EFFECTS_OFFSET) then
+        if req.ren = '1' and req.sel.read_effects = '1' then
           regs.read_effects.clear_on_read <= (others => '0');
           regs.read_effects.set_on_read   <= (others => '1');
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_READ_EFFECTS_OFFSET) then
-          regs.read_effects.clear_on_read <= lb_m2s.wdata(3 downto 0);
-          regs.read_effects.set_on_read   <= lb_m2s.wdata(7 downto 4);
+        if req.wen = '1' and req.sel.read_effects = '1' then
+          regs.read_effects.clear_on_read <= req.wdata(3 downto 0);
+          regs.read_effects.set_on_read   <= req.wdata(7 downto 4);
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_WRITE_EFFECTS_OFFSET) then
-          regs.write_effects.set_bits       <= regs.write_effects.set_bits or lb_m2s.wdata(3 downto 0);
-          regs.write_effects.clear_bits     <= regs.write_effects.clear_bits and not lb_m2s.wdata(7 downto 4);
-          regs.write_effects.toggle_on_zero <= regs.write_effects.toggle_on_zero xor not lb_m2s.wdata(11 downto 8);
+        if req.wen = '1' and req.sel.write_effects = '1' then
+          regs.write_effects.set_bits       <= regs.write_effects.set_bits or req.wdata(3 downto 0);
+          regs.write_effects.clear_bits     <= regs.write_effects.clear_bits and not req.wdata(7 downto 4);
+          regs.write_effects.toggle_on_zero <= regs.write_effects.toggle_on_zero xor not req.wdata(11 downto 8);
           regs.write_effects.set_all        <= '1';
         end if;
 
         regs.pulses.go   <= '0';
         regs.pulses.kick <= (others => '0');
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_PULSES_OFFSET) then
-          regs.pulses.go   <= lb_m2s.wdata(0);
-          regs.pulses.kick <= lb_m2s.wdata(4 downto 1);
+        if req.wen = '1' and req.sel.pulses = '1' then
+          regs.pulses.go   <= req.wdata(0);
+          regs.pulses.kick <= req.wdata(4 downto 1);
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_STROBES_OFFSET) then
-          regs.strobes.modified <= lb_m2s.wdata(3 downto 0);
-          regs.strobes.accessed <= lb_m2s.wdata(7 downto 4);
+        if req.wen = '1' and req.sel.strobes = '1' then
+          regs.strobes.modified <= req.wdata(3 downto 0);
+          regs.strobes.accessed <= req.wdata(7 downto 4);
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_VECTOR_OFFSET) then
-          regs.enum_vector.mode <= to_access_matrix_enum_vector_mode(lb_m2s.wdata(1 downto 0));
+        if req.wen = '1' and req.sel.enum_vector = '1' then
+          regs.enum_vector.mode <= to_access_matrix_enum_vector_mode(req.wdata(1 downto 0));
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_BIT_OFFSET) then
-          regs.enum_bit.power <= to_access_matrix_enum_bit_power(lb_m2s.wdata(0 downto 0));
+        if req.wen = '1' and req.sel.enum_bit = '1' then
+          regs.enum_bit.power <= to_access_matrix_enum_bit_power(req.wdata(0 downto 0));
         end if;
 
         if from_hw.enum_hw.supply.we = '1' then
           regs.enum_hw.supply <= from_hw.enum_hw.supply.value;
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_SWACC_OFFSET) then
-          regs.enum_swacc.phase <= to_access_matrix_enum_swacc_phase(lb_m2s.wdata(1 downto 0));
+        if req.wen = '1' and req.sel.enum_swacc = '1' then
+          regs.enum_swacc.phase <= to_access_matrix_enum_swacc_phase(req.wdata(1 downto 0));
         end if;
 
         regs.mixed_swacc.go <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_SWACC_OFFSET) then
-          regs.mixed_swacc.clear_bits  <= regs.mixed_swacc.clear_bits and not lb_m2s.wdata(3 downto 0);
-          regs.mixed_swacc.toggle_bits <= regs.mixed_swacc.toggle_bits xor lb_m2s.wdata(7 downto 4);
-          regs.mixed_swacc.arg         <= lb_m2s.wdata(15 downto 12);
-          regs.mixed_swacc.go          <= lb_m2s.wdata(16);
-          regs.mixed_swacc.power       <= to_access_matrix_mixed_swacc_power(lb_m2s.wdata(17 downto 17));
+        if req.wen = '1' and req.sel.mixed_swacc = '1' then
+          regs.mixed_swacc.clear_bits  <= regs.mixed_swacc.clear_bits and not req.wdata(3 downto 0);
+          regs.mixed_swacc.toggle_bits <= regs.mixed_swacc.toggle_bits xor req.wdata(7 downto 4);
+          regs.mixed_swacc.arg         <= req.wdata(15 downto 12);
+          regs.mixed_swacc.go          <= req.wdata(16);
+          regs.mixed_swacc.power       <= to_access_matrix_mixed_swacc_power(req.wdata(17 downto 17));
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_HISTORY_OFFSET) then
-          regs.mixed_history.toggle         <= regs.mixed_history.toggle xor lb_m2s.wdata(3 downto 0);
-          regs.mixed_history.set_on_zero    <= regs.mixed_history.set_on_zero or not lb_m2s.wdata(7 downto 4);
-          regs.mixed_history.clear_on_zero  <= regs.mixed_history.clear_on_zero and lb_m2s.wdata(11 downto 8);
-          regs.mixed_history.toggle_on_zero <= regs.mixed_history.toggle_on_zero xor not lb_m2s.wdata(15 downto 12);
+        if req.wen = '1' and req.sel.mixed_history = '1' then
+          regs.mixed_history.toggle         <= regs.mixed_history.toggle xor req.wdata(3 downto 0);
+          regs.mixed_history.set_on_zero    <= regs.mixed_history.set_on_zero or not req.wdata(7 downto 4);
+          regs.mixed_history.clear_on_zero  <= regs.mixed_history.clear_on_zero and req.wdata(11 downto 8);
+          regs.mixed_history.toggle_on_zero <= regs.mixed_history.toggle_on_zero xor not req.wdata(15 downto 12);
         end if;
 
         regs.hw_status_swacc.level <= from_hw.hw_status_swacc.level;
@@ -230,12 +467,12 @@ begin
         end if;
 
         regs.hw_only.shadow <= from_hw.hw_only.shadow;
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_ONLY_OFFSET) then
-          regs.hw_only.enable <= lb_m2s.wdata(4);
+        if req.wen = '1' and req.sel.hw_only = '1' then
+          regs.hw_only.enable <= req.wdata(4);
         end if;
 
         -- irq_status onread effects.
-        if rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_IRQ_STATUS_OFFSET) then
+        if req.ren = '1' and req.sel.irq_status = '1' then
           regs.irq_status.pending <= '0';
         end if;
 
@@ -243,101 +480,101 @@ begin
           regs.irq_status.pending <= '1';
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_LEVEL_OFFSET) then
-          regs.flat_level.flat_level <= lb_m2s.wdata(7 downto 0);
+        if req.wen = '1' and req.sel.flat_level = '1' then
+          regs.flat_level.flat_level <= req.wdata(7 downto 0);
         end if;
 
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_STROBE_OFFSET) then
-          regs.flat_strobe.flat_strobe <= lb_m2s.wdata(3 downto 0);
+        if req.wen = '1' and req.sel.flat_strobe = '1' then
+          regs.flat_strobe.flat_strobe <= req.wdata(3 downto 0);
         end if;
 
         if from_hw.flat_override.we = '1' then
           regs.flat_override.flat_override <= from_hw.flat_override.value;
-        elsif sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_OVERRIDE_OFFSET) then
-          regs.flat_override.flat_override <= lb_m2s.wdata(7 downto 0);
+        elsif req.wen = '1' and req.sel.flat_override = '1' then
+          regs.flat_override.flat_override <= req.wdata(7 downto 0);
         end if;
 
         if from_hw.flat_flag.clr = '1' then
           regs.flat_flag.flat_flag <= '0';
         elsif from_hw.flat_flag.set = '1' then
           regs.flat_flag.flat_flag <= '1';
-        elsif sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_FLAG_OFFSET) then
-          regs.flat_flag.flat_flag <= lb_m2s.wdata(0);
+        elsif req.wen = '1' and req.sel.flat_flag = '1' then
+          regs.flat_flag.flat_flag <= req.wdata(0);
         end if;
 
         -- hw_set_clear swmod and swacc strobes.
         swacc_hw_set_clear_clr_only <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_SET_CLEAR_OFFSET) then
+        if req.wen = '1' and req.sel.hw_set_clear = '1' then
           swacc_hw_set_clear_clr_only <= '1';
-        elsif rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_SET_CLEAR_OFFSET) then
+        elsif req.ren = '1' and req.sel.hw_set_clear = '1' then
           swacc_hw_set_clear_clr_only <= '1';
         end if;
 
         -- pulses swmod and swacc strobes.
         swmod_pulses_kick <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_PULSES_OFFSET) then
+        if req.wen = '1' and req.sel.pulses = '1' then
           swmod_pulses_kick <= '1';
         end if;
 
         -- strobes swmod and swacc strobes.
         swmod_strobes_modified <= '0';
         swacc_strobes_accessed <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_STROBES_OFFSET) then
+        if req.wen = '1' and req.sel.strobes = '1' then
           swmod_strobes_modified <= '1';
           swacc_strobes_accessed <= '1';
-        elsif rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_STROBES_OFFSET) then
+        elsif req.ren = '1' and req.sel.strobes = '1' then
           swacc_strobes_accessed <= '1';
         end if;
 
         -- enum_swacc swmod and swacc strobes.
         swacc_enum_swacc_phase <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_SWACC_OFFSET) then
+        if req.wen = '1' and req.sel.enum_swacc = '1' then
           swacc_enum_swacc_phase <= '1';
-        elsif rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_SWACC_OFFSET) then
+        elsif req.ren = '1' and req.sel.enum_swacc = '1' then
           swacc_enum_swacc_phase <= '1';
         end if;
 
         -- mixed_swacc swmod and swacc strobes.
         swacc_mixed_swacc_clear_bits <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_SWACC_OFFSET) then
+        if req.wen = '1' and req.sel.mixed_swacc = '1' then
           swacc_mixed_swacc_clear_bits <= '1';
-        elsif rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_SWACC_OFFSET) then
+        elsif req.ren = '1' and req.sel.mixed_swacc = '1' then
           swacc_mixed_swacc_clear_bits <= '1';
         end if;
 
         -- mixed_history swmod and swacc strobes.
         swacc_mixed_history_toggle <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_HISTORY_OFFSET) then
+        if req.wen = '1' and req.sel.mixed_history = '1' then
           swacc_mixed_history_toggle <= '1';
-        elsif rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_HISTORY_OFFSET) then
+        elsif req.ren = '1' and req.sel.mixed_history = '1' then
           swacc_mixed_history_toggle <= '1';
         end if;
 
         -- hw_status_swacc swmod and swacc strobes.
         swacc_hw_status_swacc_level <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_STATUS_SWACC_OFFSET) then
+        if req.wen = '1' and req.sel.hw_status_swacc = '1' then
           swacc_hw_status_swacc_level <= '1';
-        elsif rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_STATUS_SWACC_OFFSET) then
+        elsif req.ren = '1' and req.sel.hw_status_swacc = '1' then
           swacc_hw_status_swacc_level <= '1';
         end if;
 
         -- irq_status swmod and swacc strobes.
         swacc_irq_status_pending <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_IRQ_STATUS_OFFSET) then
+        if req.wen = '1' and req.sel.irq_status = '1' then
           swacc_irq_status_pending <= '1';
-        elsif rd_service and reg_addr_match(reg_offset, C_ACCESS_MATRIX_IRQ_STATUS_OFFSET) then
+        elsif req.ren = '1' and req.sel.irq_status = '1' then
           swacc_irq_status_pending <= '1';
         end if;
 
         -- flat_strobe swmod and swacc strobes.
         swmod_flat_strobe_flat_strobe <= '0';
-        if sw_write and reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_STROBE_OFFSET) then
+        if req.wen = '1' and req.sel.flat_strobe = '1' then
           swmod_flat_strobe_flat_strobe <= '1';
         end if;
 
         -- Write response: err for an address without a register or a bad access.
-        if lb_m2s.wen = '1' and wr_ack = '0' and wr_err = '0' then
-          if mapped and (is_sw_writable(reg_offset) or not G_ERR_ON_BAD_ACCESS) then
+        if req.wen = '1' then
+          if req.write_ok then
             wr_ack <= '1';
           else
             wr_err <= '1';
@@ -351,8 +588,9 @@ begin
   -- Unreadable fields read 0. A read that gets err returns G_UNMAPPED_READ_DATA.
   p_read : process (clk) is
 
-    variable reg_offset : std_logic_vector(C_ACCESS_MATRIX_MODULE_ADDR_WIDTH - 1 downto 0);
-    variable mapped     : boolean; -- a register sits at this address
+    type t_read_values is array (0 to 23) of std_logic_vector(31 downto 0);
+
+    variable values : t_read_values;
 
   begin
 
@@ -365,110 +603,63 @@ begin
         rd_ack <= '0';
         rd_err <= '0';
 
-        if lb_m2s.ren = '1' and rd_ack = '0' and rd_err = '0' then
-          rdata      <= (others => '0');
-          reg_offset := lb_m2s.address(C_ACCESS_MATRIX_MODULE_ADDR_WIDTH - 1 downto 0);
-          mapped     := is_in_range(lb_m2s.address, G_BASE_ADDRESS, G_CHECK_BASE_ADDRESS,
-                                    G_MODULE_ADDR_WIDTH)
-                        and is_mapped(reg_offset);
-          if not mapped or (G_ERR_ON_BAD_ACCESS and not is_sw_readable(reg_offset)) then
+        if req.ren = '1' then
+          values := (others => (others => '0'));
+
+          values(0)(0)             := regs.plain.flag;
+          values(0)(3 downto 1)    := regs.plain.level;
+          values(0)(7 downto 4)    := regs.plain.scratch;
+          values(1)(0)             := from_hw.status.busy;
+          values(1)(4 downto 1)    := regs.status.count;
+          values(1)(5)             := regs.status.fault;
+          values(3)(7 downto 0)    := 8x"A5";
+          values(3)(8 downto 8)    := to_slv(t_access_matrix_identity_pwr_default'(PWR_ON));
+          values(3)(9 downto 9)    := to_slv(t_access_matrix_identity_pwr_spare'(PWR_OFF));
+          values(4)(3 downto 0)    := regs.hw_modify.override;
+          values(4)(4)             := regs.hw_modify.sticky;
+          values(5)(3 downto 0)    := regs.hw_set_clear.set_only;
+          values(5)(4)             := regs.hw_set_clear.clr_only;
+          values(6)(3 downto 0)    := regs.read_effects.clear_on_read;
+          values(6)(7 downto 4)    := regs.read_effects.set_on_read;
+          values(7)(3 downto 0)    := regs.write_effects.set_bits;
+          values(7)(7 downto 4)    := regs.write_effects.clear_bits;
+          values(7)(11 downto 8)   := regs.write_effects.toggle_on_zero;
+          values(7)(12)            := regs.write_effects.set_all;
+          values(8)(0)             := regs.pulses.go;
+          values(8)(4 downto 1)    := regs.pulses.kick;
+          values(9)(3 downto 0)    := regs.strobes.modified;
+          values(9)(7 downto 4)    := regs.strobes.accessed;
+          values(10)(1 downto 0)   := to_slv(regs.enum_vector.mode);
+          values(11)(0 downto 0)   := to_slv(regs.enum_bit.power);
+          values(12)(1 downto 0)   := to_slv(from_hw.enum_hw.state);
+          values(12)(2 downto 2)   := to_slv(regs.enum_hw.supply);
+          values(13)(1 downto 0)   := to_slv(regs.enum_swacc.phase);
+          values(14)(3 downto 0)   := regs.mixed_swacc.clear_bits;
+          values(14)(7 downto 4)   := regs.mixed_swacc.toggle_bits;
+          values(14)(11 downto 8)  := 4x"9";
+          values(14)(16)           := regs.mixed_swacc.go;
+          values(14)(17 downto 17) := to_slv(regs.mixed_swacc.power);
+          values(14)(18 downto 18) := to_slv(t_access_matrix_mixed_swacc_power_fixed'(PWR_ON));
+          values(15)(3 downto 0)   := regs.mixed_history.toggle;
+          values(15)(7 downto 4)   := regs.mixed_history.set_on_zero;
+          values(15)(11 downto 8)  := regs.mixed_history.clear_on_zero;
+          values(15)(15 downto 12) := regs.mixed_history.toggle_on_zero;
+          values(16)(3 downto 0)   := regs.hw_status_swacc.level;
+          values(16)(7 downto 4)   := regs.hw_status_swacc.latched;
+          values(17)(4)            := regs.hw_only.enable;
+          values(18)(0)            := regs.irq_status.pending;
+          values(19)(7 downto 0)   := regs.flat_level.flat_level;
+          values(20)(3 downto 0)   := regs.flat_strobe.flat_strobe;
+          values(21)(7 downto 0)   := regs.flat_override.flat_override;
+          values(22)(5 downto 0)   := from_hw.flat_status;
+          values(23)(0)            := regs.flat_flag.flat_flag;
+
+          if req.read_ok then
+            rd_ack <= '1';
+            rdata  <= values(req.index);
+          else
             rd_err <= '1';
             rdata  <= G_UNMAPPED_READ_DATA;
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_PLAIN_OFFSET) then
-            rdata(0)          <= regs.plain.flag;
-            rdata(3 downto 1) <= regs.plain.level;
-            rdata(7 downto 4) <= regs.plain.scratch;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_STATUS_OFFSET) then
-            rdata(0)          <= from_hw.status.busy;
-            rdata(4 downto 1) <= regs.status.count;
-            rdata(5)          <= regs.status.fault;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_COMMAND_OFFSET) then
-            rd_ack <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_IDENTITY_OFFSET) then
-            rdata(7 downto 0) <= 8x"A5";
-            rdata(8 downto 8) <= to_slv(t_access_matrix_identity_pwr_default'(PWR_ON));
-            rdata(9 downto 9) <= to_slv(t_access_matrix_identity_pwr_spare'(PWR_OFF));
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_MODIFY_OFFSET) then
-            rdata(3 downto 0) <= regs.hw_modify.override;
-            rdata(4)          <= regs.hw_modify.sticky;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_SET_CLEAR_OFFSET) then
-            rdata(3 downto 0) <= regs.hw_set_clear.set_only;
-            rdata(4)          <= regs.hw_set_clear.clr_only;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_READ_EFFECTS_OFFSET) then
-            rdata(3 downto 0) <= regs.read_effects.clear_on_read;
-            rdata(7 downto 4) <= regs.read_effects.set_on_read;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_WRITE_EFFECTS_OFFSET) then
-            rdata(3 downto 0)  <= regs.write_effects.set_bits;
-            rdata(7 downto 4)  <= regs.write_effects.clear_bits;
-            rdata(11 downto 8) <= regs.write_effects.toggle_on_zero;
-            rdata(12)          <= regs.write_effects.set_all;
-            rd_ack             <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_PULSES_OFFSET) then
-            rdata(0)          <= regs.pulses.go;
-            rdata(4 downto 1) <= regs.pulses.kick;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_STROBES_OFFSET) then
-            rdata(3 downto 0) <= regs.strobes.modified;
-            rdata(7 downto 4) <= regs.strobes.accessed;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_VECTOR_OFFSET) then
-            rdata(1 downto 0) <= to_slv(regs.enum_vector.mode);
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_BIT_OFFSET) then
-            rdata(0 downto 0) <= to_slv(regs.enum_bit.power);
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_HW_OFFSET) then
-            rdata(1 downto 0) <= to_slv(from_hw.enum_hw.state);
-            rdata(2 downto 2) <= to_slv(regs.enum_hw.supply);
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_ENUM_SWACC_OFFSET) then
-            rdata(1 downto 0) <= to_slv(regs.enum_swacc.phase);
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_SWACC_OFFSET) then
-            rdata(3 downto 0)   <= regs.mixed_swacc.clear_bits;
-            rdata(7 downto 4)   <= regs.mixed_swacc.toggle_bits;
-            rdata(11 downto 8)  <= 4x"9";
-            rdata(16)           <= regs.mixed_swacc.go;
-            rdata(17 downto 17) <= to_slv(regs.mixed_swacc.power);
-            rdata(18 downto 18) <= to_slv(t_access_matrix_mixed_swacc_power_fixed'(PWR_ON));
-            rd_ack              <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_MIXED_HISTORY_OFFSET) then
-            rdata(3 downto 0)   <= regs.mixed_history.toggle;
-            rdata(7 downto 4)   <= regs.mixed_history.set_on_zero;
-            rdata(11 downto 8)  <= regs.mixed_history.clear_on_zero;
-            rdata(15 downto 12) <= regs.mixed_history.toggle_on_zero;
-            rd_ack              <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_STATUS_SWACC_OFFSET) then
-            rdata(3 downto 0) <= regs.hw_status_swacc.level;
-            rdata(7 downto 4) <= regs.hw_status_swacc.latched;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_HW_ONLY_OFFSET) then
-            rdata(4) <= regs.hw_only.enable;
-            rd_ack   <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_IRQ_STATUS_OFFSET) then
-            rdata(0) <= regs.irq_status.pending;
-            rd_ack   <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_LEVEL_OFFSET) then
-            rdata(7 downto 0) <= regs.flat_level.flat_level;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_STROBE_OFFSET) then
-            rdata(3 downto 0) <= regs.flat_strobe.flat_strobe;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_OVERRIDE_OFFSET) then
-            rdata(7 downto 0) <= regs.flat_override.flat_override;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_STATUS_OFFSET) then
-            rdata(5 downto 0) <= from_hw.flat_status;
-            rd_ack            <= '1';
-          elsif reg_addr_match(reg_offset, C_ACCESS_MATRIX_FLAT_FLAG_OFFSET) then
-            rdata(0) <= regs.flat_flag.flat_flag;
-            rd_ack   <= '1';
           end if;
         end if;
       end if;

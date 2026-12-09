@@ -180,18 +180,23 @@ The widths are the `addr_width` and `data_width` of the register map.
 | `ack` | register file to endpoint | The access completed. |
 | `err` | register file to endpoint | The address did not decode, see [errors](buses.md#errors). |
 
-A transfer works like this:
+Every endpoint and the register file keep to this contract:
 
-- The endpoint raises one of `wen` or `ren`, with `address` and `wdata`, and
-  holds them until it sees `ack` or `err`.
-- The register file answers with a one-cycle pulse on `ack` or `err` in the
-  clock cycle after the request. There is one transfer at a time and no bursts.
-- A request that is still held in the cycle of the answer is not serviced
-  again, so every transfer takes at least two clock cycles.
-
-There is no separate wait or stall signal. A target that needs more time
-answers later, and the endpoint waits. The generated register file always
-answers in one cycle.
+- The endpoint starts a transfer by raising one of `wen` or `ren`, never both,
+  with `address` and `wdata` valid in that cycle. The register file takes the
+  request in that first cycle.
+- The endpoint may hold `wen` or `ren`, and may change `address` and `wdata`,
+  until the answer. It starts no new transfer before the cycle after the
+  answer. There is one transfer at a time and no bursts.
+- The register file answers with a one-cycle pulse on `ack` or `err`, with
+  `rdata` valid on a read. It answers one cycle or more after the request.
+- The endpoint waits for `ack` or `err` and never counts on a fixed number of
+  cycles. The generated register file answers in the cycle after the request,
+  or two cycles after with `G_OPT_FOR_FMAX`, see
+  [Latency and G_OPT_FOR_FMAX](buses.md#latency-and-g_opt_for_fmax). A future
+  target that needs more time answers later, and the endpoint waits.
+- `t_lb_m2s` has no byte enable yet. When it gets one, endpoints of buses
+  without byte enables drive it all ones, and the rest of this contract stays.
 
 The register file entity takes the local bus, the clock and a reset whose
 polarity the endpoint sets to match its bus:
@@ -204,6 +209,7 @@ entity timer_regfile is
     G_MODULE_ADDR_WIDTH  : natural                       := C_TIMER_MODULE_ADDR_WIDTH;
     G_UNMAPPED_READ_DATA : std_logic_vector(31 downto 0) := (others => '0');
     G_ERR_ON_BAD_ACCESS  : boolean                       := false;
+    G_OPT_FOR_FMAX       : boolean                       := false;
     G_RESET_ACTIVE_LOW   : boolean                       := false
   );
   port (
@@ -438,7 +444,7 @@ undriven stays `'U'` in simulation.
 
 ## Base address
 
-The starter top level, the endpoint and the register file have the same three
+The starter top level, the endpoint and the register file have the same
 generics:
 
 ```vhdl
@@ -448,7 +454,8 @@ entity timer is
     G_CHECK_BASE_ADDRESS : boolean                       := true;
     G_MODULE_ADDR_WIDTH  : natural                       := C_TIMER_MODULE_ADDR_WIDTH;
     G_UNMAPPED_READ_DATA : std_logic_vector(31 downto 0) := (others => '0');
-    G_ERR_ON_BAD_ACCESS  : boolean                       := false
+    G_ERR_ON_BAD_ACCESS  : boolean                       := false;
+    G_OPT_FOR_FMAX       : boolean                       := false
   );
 ```
 
@@ -463,6 +470,8 @@ register sits, such as `x"DEADBEEF"` to make it stand out in a register dump.
 `G_ERR_ON_BAD_ACCESS` adds an error response for a write to a register software
 cannot write and a read of one it cannot read, see
 [Access modes](access-modes.md#fields-software-cannot-reach).
+`G_OPT_FOR_FMAX` trades one clock cycle per access for a higher clock
+frequency, see [Latency and G_OPT_FOR_FMAX](buses.md#latency-and-g_opt_for_fmax).
 
 ## Several modules in one design
 

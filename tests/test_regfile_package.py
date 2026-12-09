@@ -237,7 +237,7 @@ def test_register_without_fields_is_a_bare_member_of_to_hw_and_from_hw():
         in _squash(regfile)
     )
     assert " to_hw.ctrl <= (go => regs.ctrl.go);" in _squash(regfile)
-    assert "rdata(3 downto 0) <= from_hw.count;" in _squash(regfile)
+    assert ")(3 downto 0) := from_hw.count;" in _squash(regfile)
     assert "regs.count" not in regfile
     assert "if from_hw.load.we = '1' then" in regfile
 
@@ -259,11 +259,10 @@ def test_module_addr_width_generic_reaches_the_regfile():
         GeneratorFactory.generate_module_top_vhdl(module)
     )
     regfile = GeneratorFactory.generate_regfile_vhdl(module)
-    assert "is_in_range(lb_m2s.address, G_BASE_ADDRESS" in regfile
-    assert "and is_mapped(reg_offset);" in regfile
+    assert "is_in_range(m2s.address, G_BASE_ADDRESS" in regfile
+    assert "mapped     := is_mapped(reg_offset)" in regfile
     assert (
-        "if mapped and (is_sw_writable(reg_offset) or not G_ERR_ON_BAD_ACCESS) then"
-        in regfile
+        "mapped and (is_sw_writable(reg_offset) or not G_ERR_ON_BAD_ACCESS);" in regfile
     )
 
 
@@ -493,7 +492,7 @@ def test_constant_only_entity_uses_literals_not_regs():
 
     assert "signal regs " not in out
     assert "regs." not in out
-    assert 'rdata(7 downto 0) <= 8x"AB";' in _squash(out)
+    assert 'values(0)(7 downto 0) := 8x"AB";' in _squash(out)
     assert 'to_hw.stat <= (id => 8x"AB");' in _squash(out)
 
 
@@ -608,8 +607,8 @@ def test_bit_enum_encodes_as_one_element_vector():
     )
     assert "variable slv : std_logic_vector(0 downto 0);" in pkg
     assert 'when "1" =>\n\n        return ENABLED;' in pkg
-    assert "regs.r.f <= to_m_r_f(lb_m2s.wdata(1 downto 1));" in _squash(regfile)
-    assert "rdata(1 downto 1) <= to_slv(regs.r.f);" in _squash(regfile)
+    assert "regs.r.f <= to_m_r_f(req.wdata(1 downto 1));" in _squash(regfile)
+    assert "values(0)(1 downto 1) := to_slv(regs.r.f);" in _squash(regfile)
 
 
 def test_hw_written_enum_testbench_default_is_its_reset_literal():
@@ -634,8 +633,8 @@ def test_constant_enum_read_is_type_qualified():
         hw="r",
     )
     out = GeneratorFactory.generate_regfile_vhdl(module)
-    assert "rdata(0 downto 0) <= to_slv(t_m_r_a'(ENABLED));" in _squash(out)
-    assert "rdata(1 downto 1) <= to_slv(t_m_r_b'(DISABLED));" in _squash(out)
+    assert "values(0)(0 downto 0) := to_slv(t_m_r_a'(ENABLED));" in _squash(out)
+    assert "values(0)(1 downto 1) := to_slv(t_m_r_b'(DISABLED));" in _squash(out)
     assert (
         "to_hw.r <=\n (\n a => t_m_r_a'(ENABLED),\n b => t_m_r_b'(DISABLED)\n );"
         in _squash(out)
@@ -773,7 +772,9 @@ def test_write_only_singlepulse_with_nonzero_reset_still_reads_back_zero():
 
 def _p_write(module):
     regfile = GeneratorFactory.generate_regfile_vhdl(module)
-    return regfile[regfile.index("p_write : process") : regfile.index("end process")]
+    return regfile[
+        regfile.index("p_write : process") : regfile.index("end process p_write")
+    ]
 
 
 def test_hardware_updates_override_onread_effects_in_the_same_cycle():
@@ -794,12 +795,10 @@ def test_hardware_updates_override_onread_effects_in_the_same_cycle():
         hw="r",
     )
     p_write = _p_write(module)
-    onread = p_write.index(
-        "if rd_service and reg_addr_match(reg_offset, C_M_R_OFFSET) then"
-    )
+    onread = p_write.index("if req.ren = '1' and req.sel.r = '1' then")
     assert onread < p_write.index("if from_hw.r.f.clr = '1' then")
     assert onread < p_write.index("if from_hw.r.g.we = '1' then")
-    assert p_write.count("rd_service and reg_addr_match(reg_offset, C_M_R_OFFSET)") == 1
+    assert p_write.count("req.ren = '1' and req.sel.r = '1'") == 1
 
 
 def test_sticky_flag_testbench_checks_hwset_against_the_read_clear():
