@@ -40,3 +40,6 @@ debug.log
 
 # npm install in scripts/pyodide
 node_modules/
+
+# SymbiYosys writes one folder per job and task
+formal/*/

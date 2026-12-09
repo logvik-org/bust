@@ -1,0 +1,21 @@
+-- The local bus contract seen from the register file: the master raises one of
+-- wen or ren and holds it until ack or err, and the register file answers once,
+-- in the next cycle.
+vunit access_matrix_regfile_contract (access_matrix_regfile(rtl)) {
+
+  default clock is rising_edge(clk);
+
+  assume_one_request_kind : assume always not (lb_m2s.wen = '1' and lb_m2s.ren = '1');
+
+  assert_never_ack_and_err : assert always not (lb_s2m.ack = '1' and lb_s2m.err = '1');
+
+  assert_no_response_without_request : assert always
+    (lb_s2m.ack = '1' or lb_s2m.err = '1') -> prev(lb_m2s.wen = '1' or lb_m2s.ren = '1');
+
+  assert_response_in_next_cycle : assert always
+    -- G_RESET_ACTIVE_LOW is false, so reset is active high and synchronous.
+    ((lb_m2s.wen = '1' or lb_m2s.ren = '1') and lb_s2m.ack = '0' and lb_s2m.err = '0'
+     and reset = '0')
+    -> next (lb_s2m.ack = '1' or lb_s2m.err = '1');
+
+}

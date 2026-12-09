@@ -1,0 +1,44 @@
+name: Formal
+
+on:
+  push:
+    branches: ["master"]
+    paths:
+      - "bust/templates/vhdl/module/**"
+      - "example/**/*.vhd"
+      - "formal/**"
+      - ".github/actions/oss-cad-suite/**"
+      - ".github/workflows/formal.yml"
+  pull_request:
+    branches: ["**"]
+    paths:
+      - "bust/templates/vhdl/module/**"
+      - "example/**/*.vhd"
+      - "formal/**"
+      - ".github/actions/oss-cad-suite/**"
+      - ".github/workflows/formal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prove:
+    name: SymbiYosys proofs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: ./.github/actions/oss-cad-suite
+      - run: formal/run_formal.sh
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: formal
+          path: |
+            formal/*/logfile.txt
+            formal/*/engine_*/*.vcd
+          if-no-files-found: ignore
