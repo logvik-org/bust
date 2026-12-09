@@ -5,9 +5,6 @@ vunit access_matrix_regfile_contract (access_matrix_regfile(rtl)) {
 
   default clock is rising_edge(clk);
 
-  -- G_RESET_ACTIVE_LOW is false, so reset is active high.
-  assume_reset_at_start : assume reset = '1';
-  assume_reset_released : assume always next (reset = '0');
   assume_one_request_kind : assume always not (lb_m2s.wen = '1' and lb_m2s.ren = '1');
 
   assert_never_ack_and_err : assert always not (lb_s2m.ack = '1' and lb_s2m.err = '1');
@@ -16,7 +13,9 @@ vunit access_matrix_regfile_contract (access_matrix_regfile(rtl)) {
     (lb_s2m.ack = '1' or lb_s2m.err = '1') -> prev(lb_m2s.wen = '1' or lb_m2s.ren = '1');
 
   assert_response_in_next_cycle : assert always
-    ((lb_m2s.wen = '1' or lb_m2s.ren = '1') and lb_s2m.ack = '0' and lb_s2m.err = '0')
+    -- G_RESET_ACTIVE_LOW is false, so reset is active high and synchronous.
+    ((lb_m2s.wen = '1' or lb_m2s.ren = '1') and lb_s2m.ack = '0' and lb_s2m.err = '0'
+     and reset = '0')
     -> next (lb_s2m.ack = '1' or lb_s2m.err = '1');
 
 }
