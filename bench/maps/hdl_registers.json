@@ -1,0 +1,302 @@
+{
+  "bus": {
+    "type": "axi",
+    "addr_width": 16,
+    "data_width": 32
+  },
+  "module": {
+    "name": "hdl_registers",
+    "version": "1.0",
+    "register": [
+      {
+        "name": "dummy_reg0",
+        "address": "0x0",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg1",
+        "address": "0x4",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg2",
+        "address": "0x8",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg3",
+        "address": "0xc",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg4",
+        "address": "0x10",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg5",
+        "address": "0x14",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg6",
+        "address": "0x18",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg7",
+        "address": "0x1c",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg8",
+        "address": "0x20",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg9",
+        "address": "0x24",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg10",
+        "address": "0x28",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg11",
+        "address": "0x2c",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg12",
+        "address": "0x30",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg13",
+        "address": "0x34",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg14",
+        "address": "0x38",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      },
+      {
+        "name": "dummy_reg15",
+        "address": "0x3c",
+        "sw": "rw",
+        "hw": "r",
+        "fields": [
+          {
+            "name": "dummy_field0",
+            "type": "vector",
+            "width": 9
+          },
+          {
+            "name": "dummy_field1",
+            "type": "vector",
+            "width": 9
+          }
+        ]
+      }
+    ],
+    "description": "The hdl-registers benchmark map: 16 registers, each with two 9-bit read-write fields."
+  }
+}

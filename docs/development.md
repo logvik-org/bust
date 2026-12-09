@@ -31,6 +31,8 @@ wheel, checks that the wheel generates the same files under Pyodide as under
 CPython, runs the pre-commit hooks and simulates the generated VHDL. A pull
 request needs all of it green.
 
+A change to the VHDL templates or generator also runs the RTL benchmark, which fails on a clear rise in LUTs or FFs or drop in Fmax. See [RTL benchmark](benchmark.md).
+
 To run the Pyodide check locally, with Node.js 18 or newer:
 
 ```bash

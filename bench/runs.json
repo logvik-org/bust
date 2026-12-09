@@ -1,0 +1,66 @@
+{
+  "device": {
+    "family": "ECP5",
+    "part": "LFE5U-85F",
+    "package": "CABGA756",
+    "speed_grade": 8
+  },
+  "seeds": [1, 2, 3, 4, 5],
+  "runs": [
+    {
+      "name": "hdl_registers",
+      "map": "maps/hdl_registers.json",
+      "description": "hdl-registers benchmark map, AXI4-Lite, bust defaults",
+      "latency_cycles": 1
+    },
+    {
+      "name": "hdl_registers_no_base_check",
+      "map": "maps/hdl_registers.json",
+      "description": "Same map with G_CHECK_BASE_ADDRESS=false, like for like with the other tools",
+      "generics": {"G_CHECK_BASE_ADDRESS": "false"},
+      "latency_cycles": 1
+    },
+    {
+      "name": "all_features_axi",
+      "map": "maps/all_features.json",
+      "bus": "axi",
+      "description": "Every access mode, AXI4-Lite",
+      "latency_cycles": 1
+    },
+    {
+      "name": "all_features_apb",
+      "map": "maps/all_features.json",
+      "bus": "apb",
+      "description": "Every access mode, APB",
+      "latency_cycles": 1
+    },
+    {
+      "name": "all_features_avalon",
+      "map": "maps/all_features.json",
+      "bus": "avalon",
+      "description": "Every access mode, Avalon-MM",
+      "latency_cycles": 1
+    },
+    {
+      "name": "all_features_wishbone",
+      "map": "maps/all_features.json",
+      "bus": "wishbone",
+      "description": "Every access mode, Wishbone B4 classic",
+      "latency_cycles": 1
+    },
+    {
+      "name": "all_features_ipbus",
+      "map": "maps/all_features.json",
+      "bus": "ipbus",
+      "description": "Every access mode, IPBus",
+      "latency_cycles": 1
+    },
+    {
+      "name": "all_features_sbi",
+      "map": "maps/all_features.json",
+      "bus": "sbi",
+      "description": "Every access mode, SBI",
+      "latency_cycles": 1
+    }
+  ]
+}

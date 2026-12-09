@@ -84,6 +84,7 @@ command-line
 :caption: Project
 
 development
+benchmark
 Changelog <https://github.com/logvik-org/bust/blob/master/CHANGELOG.md>
 GitHub <https://github.com/logvik-org/bust>
 PyPI <https://pypi.org/project/bust/>

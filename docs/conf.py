@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
+import importlib.util
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from bust._version import __VERSION__
@@ -17,7 +19,7 @@ version = release
 extensions = ["myst_parser"]
 # 5 so the register links in the included example Markdown resolve.
 myst_heading_anchors = 5
-exclude_patterns = ["_build"]
+exclude_patterns = ["_build", "_generated"]
 
 html_theme = "furo"
 html_title = "bust"
@@ -120,6 +122,31 @@ def _build_example_pdf(tex, out_dir):
         shutil.copy(os.path.join(build_dir, name), out_dir)
 
 
+# benchmark.md shows bench/baseline.json, rendered by the benchmark script itself
+# so the page and the CI job summary cannot disagree.
+_BENCH_SCRIPT = os.path.join("..", "bench", "run_bench.py")
+
+
+def _write_benchmark_results(app):
+    spec = importlib.util.spec_from_file_location(
+        "run_bench", os.path.join(app.confdir, _BENCH_SCRIPT)
+    )
+    run_bench = importlib.util.module_from_spec(spec)
+    # dataclasses look the module up in sys.modules while the class is built.
+    sys.modules[spec.name] = run_bench
+    spec.loader.exec_module(run_bench)
+    baseline = json.loads(run_bench.BASELINE_FILE.read_text())
+    lines = run_bench.format_results_table(baseline, {"runs": {}})
+    lines += [""] + run_bench.format_setup(baseline["setup"])
+    generated_dir = os.path.join(app.confdir, "_generated")
+    os.makedirs(generated_dir, exist_ok=True)
+    with open(
+        os.path.join(generated_dir, "benchmark-results.md"), "w", encoding="utf-8"
+    ) as fp:
+        fp.write("\n".join(lines) + "\n")
+
+
 def setup(app):
+    app.connect("builder-inited", _write_benchmark_results)
     app.connect("build-finished", _add_example_docs)
     app.connect("build-finished", _write_schema)

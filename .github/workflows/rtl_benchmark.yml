@@ -1,0 +1,64 @@
+name: RTL Benchmark
+
+# Only changes that can move the generated RTL's size or speed run this job.
+on:
+  push:
+    branches: ["master"]
+    paths:
+      - "bust/templates/vhdl/module/**"
+      - "bust/generators/vhdl/**"
+      - "bench/**"
+      - ".github/actions/oss-cad-suite/**"
+      - ".github/workflows/rtl_benchmark.yml"
+  pull_request:
+    branches: ["**"]
+    paths:
+      - "bust/templates/vhdl/module/**"
+      - "bust/generators/vhdl/**"
+      - "bench/**"
+      - ".github/actions/oss-cad-suite/**"
+      - ".github/workflows/rtl_benchmark.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rtl-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    name: Synthesize and compare with bench/baseline.json
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.13"
+      # The OSS CAD Suite puts its own Python first on PATH, so remember the one
+      # bust is installed in before adding the suite.
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          echo "BENCH_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/oss-cad-suite
+      - name: Run the benchmark
+        run: |
+          "$BENCH_PYTHON" bench/run_bench.py \
+            --work-dir "$RUNNER_TEMP/bench" \
+            --results "$RUNNER_TEMP/bench-results.json" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - name: Print the results for bench/baseline.json
+        if: always()
+        run: cat "$RUNNER_TEMP/bench-results.json"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: rtl-benchmark
+          path: |
+            ${{ runner.temp }}/bench-results.json
+            ${{ runner.temp }}/bench/**/*.log
+            ${{ runner.temp }}/bench/**/*_stat.json
+            ${{ runner.temp }}/bench/**/pnr_seed*.json
+          if-no-files-found: ignore
