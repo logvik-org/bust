@@ -15,6 +15,10 @@ use work.{{ module.name }}_localbus_pkg.all;
 use work.{{ module.name }}_regfile_pkg.all;
 
 entity {{ module.name }}_tb is
+  generic (
+    -- Set at elaboration to run the same tests with the registered request.
+    G_OPT_FOR_FMAX : boolean := false
+  );
 end entity {{ module.name }}_tb;
 
 architecture tb of {{ module.name }}_tb is
@@ -60,7 +64,8 @@ begin
       G_CHECK_BASE_ADDRESS => true,
       G_MODULE_ADDR_WIDTH  => {{ tb.module_addr_width }},
       G_UNMAPPED_READ_DATA => C_UNMAPPED_READ_DATA,
-      G_ERR_ON_BAD_ACCESS  => true
+      G_ERR_ON_BAD_ACCESS  => true,
+      G_OPT_FOR_FMAX       => G_OPT_FOR_FMAX
     )
     port map (
 {% filter align("=>") %}

@@ -15,7 +15,8 @@ entity prototype_avalon_endpoint is
     G_CHECK_BASE_ADDRESS : boolean                       := true;
     G_MODULE_ADDR_WIDTH  : natural                       := C_PROTOTYPE_MODULE_ADDR_WIDTH;
     G_UNMAPPED_READ_DATA : std_logic_vector(31 downto 0) := (others => '0');
-    G_ERR_ON_BAD_ACCESS  : boolean                       := false
+    G_ERR_ON_BAD_ACCESS  : boolean                       := false;
+    G_OPT_FOR_FMAX       : boolean                       := false
   );
   port (
     clk   : in    std_logic;
@@ -49,6 +50,7 @@ begin
       G_MODULE_ADDR_WIDTH  => G_MODULE_ADDR_WIDTH,
       G_UNMAPPED_READ_DATA => G_UNMAPPED_READ_DATA,
       G_ERR_ON_BAD_ACCESS  => G_ERR_ON_BAD_ACCESS,
+      G_OPT_FOR_FMAX       => G_OPT_FOR_FMAX,
       G_RESET_ACTIVE_LOW   => false
     )
     port map (

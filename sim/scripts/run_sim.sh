@@ -52,6 +52,8 @@
 #   --wave          Generate a waveform file (FST) for GTKWave debugging.
 #                   Output: ${WORK_ROOT}/sim/waves/<target>.fst
 #   --wave=FILE     As above, but write to a specific path.
+#   -gNAME=VALUE    Set a generic of the top-level entity at elaboration, for
+#                   example -gG_OPT_FOR_FMAX=true for a generated testbench.
 #
 # Exit code:
 #   0  – simulation completed; UVVM reported SUCCESS
@@ -72,8 +74,10 @@ export NVC_LIBPATH
 # Parse optional flags (everything after the positional TARGET argument)
 # ---------------------------------------------------------------------------
 WAVE_FILE=""
+TOP_GENERICS=()
 for arg in "${@:2}"; do
     case "${arg}" in
+        -g*=*)     TOP_GENERICS+=("${arg}") ;;
         --wave=*)  WAVE_FILE="${arg#--wave=}" ;;
         --wave)    WAVE_FILE="${WORK_ROOT}/sim/waves/${TARGET}.fst" ;;
         *)         echo "WARNING: unknown argument '${arg}' – ignored" >&2 ;;
@@ -539,7 +543,7 @@ done
 # ---------------------------------------------------------------------------
 echo ""
 echo "--- Elaborating ${TOP_ENTITY} ---"
-nvc ${NVC_OPTS} -e "${TOP_ENTITY}"
+nvc ${NVC_OPTS} -e "${TOP_GENERICS[@]}" "${TOP_ENTITY}"
 
 # ---------------------------------------------------------------------------
 # 4. Run simulation and capture output

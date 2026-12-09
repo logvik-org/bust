@@ -15,7 +15,8 @@ entity access_matrix_axi_endpoint is
     G_CHECK_BASE_ADDRESS : boolean                       := true;
     G_MODULE_ADDR_WIDTH  : natural                       := C_ACCESS_MATRIX_MODULE_ADDR_WIDTH;
     G_UNMAPPED_READ_DATA : std_logic_vector(31 downto 0) := (others => '0');
-    G_ERR_ON_BAD_ACCESS  : boolean                       := false
+    G_ERR_ON_BAD_ACCESS  : boolean                       := false;
+    G_OPT_FOR_FMAX       : boolean                       := false
   );
   port (
     clk      : in    std_logic;
@@ -58,9 +59,7 @@ architecture rtl of access_matrix_axi_endpoint is
   signal m2s : t_lb_m2s;
   signal s2m : t_lb_s2m;
 
-  -- Request held until ack, response held while the master is not ready.
-  signal addr_q  : std_logic_vector(31 downto 0) := (others => '0');
-  signal wdata_q : std_logic_vector(31 downto 0) := (others => '0');
+  -- Response held while the master is not ready.
   signal rdata_q : std_logic_vector(31 downto 0) := (others => '0');
   signal rresp_q : std_logic_vector(1 downto 0)  := C_RESP_OKAY;
   signal bresp_q : std_logic_vector(1 downto 0)  := C_RESP_OKAY;
@@ -80,6 +79,7 @@ begin
       G_MODULE_ADDR_WIDTH  => G_MODULE_ADDR_WIDTH,
       G_UNMAPPED_READ_DATA => G_UNMAPPED_READ_DATA,
       G_ERR_ON_BAD_ACCESS  => G_ERR_ON_BAD_ACCESS,
+      G_OPT_FOR_FMAX       => G_OPT_FOR_FMAX,
       G_RESET_ACTIVE_LOW   => true
     )
     port map (
@@ -100,16 +100,13 @@ begin
 
   resp <= s2m.ack or s2m.err;
 
-  -- Drive the local bus from the accept cycle until the regfile answers.
-  m2s.wen     <= '1' when start_wr = '1' or state = ST_WRITE else
-                 '0';
-  m2s.ren     <= '1' when start_rd = '1' or state = ST_READ else
-                 '0';
-  m2s.address <= awaddr when start_wr = '1' else
-                 araddr when start_rd = '1' else
-                 addr_q;
-  m2s.wdata   <= wdata when start_wr = '1' else
-                 wdata_q;
+  -- The request is a one-cycle pulse in the accept cycle. The address mux looks
+  -- at the valids only, which keeps state off the decode path.
+  m2s.wen     <= start_wr;
+  m2s.ren     <= start_rd;
+  m2s.address <= awaddr when awvalid = '1' and wvalid = '1' else
+                 araddr;
+  m2s.wdata   <= wdata;
 
   -- Accept strobes are single-cycle, asserted only on the accept cycle.
   awready <= start_wr;
@@ -137,8 +134,6 @@ begin
 
     if areset_n = '0' then
       state   <= ST_IDLE;
-      addr_q  <= (others => '0');
-      wdata_q <= (others => '0');
       rdata_q <= (others => '0');
       rresp_q <= C_RESP_OKAY;
       bresp_q <= C_RESP_OKAY;
@@ -149,12 +144,9 @@ begin
         when ST_IDLE =>
 
           if start_wr = '1' then
-            addr_q  <= awaddr;
-            wdata_q <= wdata;
-            state   <= ST_WRITE;
+            state <= ST_WRITE;
           elsif start_rd = '1' then
-            addr_q <= araddr;
-            state  <= ST_READ;
+            state <= ST_READ;
           end if;
 
         when ST_WRITE =>

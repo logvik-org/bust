@@ -37,8 +37,31 @@ the same apart from the handshake.
   write whole registers. A write always writes the whole register, so a byte or
   halfword write to a register writes all its bytes. A read of an address
   inside a register, such as a byte read of byte 1, gets an error.
-- Every endpoint answers in the clock cycle after the request, never later.
-  A transfer therefore takes at least two clock cycles.
+- By default every endpoint answers in the clock cycle after the request,
+  never later. A transfer therefore takes at least two clock cycles. With
+  `G_OPT_FOR_FMAX` it answers one cycle later, see
+  [Latency and G_OPT_FOR_FMAX](#latency-and-g_opt_for_fmax).
+
+### Latency and G_OPT_FOR_FMAX
+
+Every endpoint, the starter top level and the register file have the generic
+`G_OPT_FOR_FMAX`, `false` by default. With `true`, the register file decodes
+the request into a register before it acts on it, so the address decoder and
+the read mux each start from a register and not from the bus ports. This
+raises the highest clock frequency the module meets, at the cost of one more
+clock cycle per access. The protocol of every bus stays the same, and the
+endpoint waits for the answer as it always does.
+
+| Bus | Cycles from request to answer, default | With `G_OPT_FOR_FMAX` |
+|-----|----------------------------------------|-----------------------|
+| AXI4-Lite | 1: `bvalid` or `rvalid` in the cycle after the accept | 2 |
+| IPBus | 1: `ipb_ack` or `ipb_err` in the cycle after the strobe | 2 |
+| SBI | 1: `ready` in the cycle after the request | 2 |
+| Avalon-MM | 1: one wait state | 2: two wait states |
+| Wishbone | 1: `ack_o` or `err_o` in the cycle after the request | 2 |
+| APB | 0: `pready` in the first ACCESS cycle, no wait states | 1: one wait state |
+
+Use the default unless the module limits the clock frequency of your design.
 
 ### Addressing
 
@@ -145,8 +168,8 @@ is the `axi` bus type. The endpoint is `<module>_axi_endpoint`.
 - It accepts a read when `arvalid` is high, and raises `arready` for one cycle.
   If `awvalid`, `wvalid` and `arvalid` are all high in the same cycle, the
   write goes first.
-- `bvalid` or `rvalid` rises in the cycle after the accept and stays high until
-  `bready` or `rready` is high. The endpoint accepts the next transfer in the
+- `bvalid` or `rvalid` rises in the cycle after the accept, or two cycles after
+  with `G_OPT_FOR_FMAX`, and stays high until `bready` or `rready` is high. The endpoint accepts the next transfer in the
   cycle after that.
 - `bresp` and `rresp` are `OKAY` (`"00"`) or `SLVERR` (`"10"`). `rdata` is 0
   with `SLVERR`.
@@ -186,7 +209,8 @@ compile `components/ipbus_core/firmware/hdl/ipbus_package.vhd` from the
 | `ipb_out.ipb_err` | 1 | The address did not decode. |
 
 - `ipb_strobe` starts a transfer. `ipb_ack` or `ipb_err` is high for one cycle,
-  in the cycle after the strobe, with `ipb_rdata` valid on a read.
+  in the cycle after the strobe, with `ipb_rdata` valid on a read. With
+  `G_OPT_FOR_FMAX` it is two cycles after the strobe.
 - `ipb_rdata` is 0 when a read gets `ipb_err`.
 - `reset` is active high.
 - `data_width` must be 32 and `addr_width` at most 32. bust stops with an
@@ -216,7 +240,8 @@ endpoint is `<module>_sbi_endpoint`.
 
 - The master raises `cs` together with `wena` or `rena`, and holds the request
   until `ready` is high. `ready` is high for one cycle, in the cycle after the
-  request, with `rdata` valid on a read.
+  request, with `rdata` valid on a read. With `G_OPT_FOR_FMAX` it is two cycles
+  after the request.
 - SBI has no error signal. An access that does not decode completes with
   `ready` as usual, with `rdata` 0 on a read.
 - SBI defines no reset. bust adds `reset`, active high.
@@ -244,7 +269,7 @@ Avalon-MM agent.
 - `waitrequest` is high whenever the endpoint is not completing a transfer,
   also while idle. It goes low for one cycle, in the cycle after the command,
   and `readdata` is valid in that cycle. Every transfer therefore has one wait
-  state.
+  state, or two with `G_OPT_FOR_FMAX`.
 - There is no `readdatavalid`, so reads are not pipelined. There is also no
   `byteenable`, `burstcount` or `response`.
 - An access that does not decode completes as usual, with `readdata` 0 on a
@@ -273,7 +298,8 @@ classic cycles.
 
 - A transfer starts when `cyc_i` and `stb_i` are both high, and `we_i` selects
   write or read. `ack_o` or `err_o` is high for one cycle, in the cycle after,
-  with `dat_o` valid on a read. The master holds the request until then.
+  with `dat_o` valid on a read. The master holds the request until then. With
+  `G_OPT_FOR_FMAX` the answer comes two cycles after the request.
 - `dat_o` is 0 when a read gets `err_o`.
 - There are no `sel_i`, `rty_o`, `stall_o`, `cti_i`, `bte_i` or `lock_i`
   ports, so the endpoint supports neither the pipelined mode nor registered
@@ -301,7 +327,8 @@ classic cycles.
 - The ports are the APB3 signal set, with `pready` and `pslverr`. The APB4
   signals `pprot` and `pstrb` are not there.
 - The endpoint starts the access in the SETUP cycle and raises `pready` in the
-  first ACCESS cycle, so transfers have no wait states.
+  first ACCESS cycle, so transfers have no wait states. With `G_OPT_FOR_FMAX`
+  `pready` rises in the second ACCESS cycle, one wait state.
 - On an error, `pslverr` is high together with `pready`, and `prdata` is 0 on a
   read.
 - `presetn` is active low.
