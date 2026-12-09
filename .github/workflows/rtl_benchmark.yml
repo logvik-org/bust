@@ -56,6 +56,6 @@ jobs:
           path: |
             ${{ runner.temp }}/bench-results.json
             ${{ runner.temp }}/bench/**/*.log
-            ${{ runner.temp }}/bench/**/*_stat.txt
+            ${{ runner.temp }}/bench/**/*_stat.json
             ${{ runner.temp }}/bench/**/pnr_seed*.json
           if-no-files-found: ignore

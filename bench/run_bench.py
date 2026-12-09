@@ -189,7 +189,7 @@ def synthesize(run: Run, work_dir: Path) -> dict[str, int]:
             "ghdl",
             "-q",
             "-p",
-            f"{read}; synth_xilinx -family xc7 -flatten -top {top}; tee -q -o xc7_stat.txt stat",
+            f"{read}; synth_xilinx -family xc7 -flatten -top {top}; tee -q -o xc7_stat.json stat -json",
         ],
         work_dir,
         "yosys_xc7.log",
@@ -201,13 +201,13 @@ def synthesize(run: Run, work_dir: Path) -> dict[str, int]:
             "ghdl",
             "-q",
             "-p",
-            f"{read}; synth_ecp5 -top {top} -json ecp5.json; tee -q -o ecp5_stat.txt stat",
+            f"{read}; synth_ecp5 -top {top} -json ecp5.json; tee -q -o ecp5_stat.json stat -json",
         ],
         work_dir,
         "yosys_ecp5.log",
     )
-    xc7_cells = cell_counts((work_dir / "xc7_stat.txt").read_text())
-    ecp5_cells = cell_counts((work_dir / "ecp5_stat.txt").read_text())
+    xc7_cells = cell_counts(work_dir / "xc7_stat.json")
+    ecp5_cells = cell_counts(work_dir / "ecp5_stat.json")
     return {
         "xc7_lut": sum_cells(xc7_cells, r"LUT\d"),
         "xc7_ff": sum_cells(xc7_cells, r"FD\w*"),
@@ -216,17 +216,18 @@ def synthesize(run: Run, work_dir: Path) -> dict[str, int]:
     }
 
 
-def cell_counts(stat_text: str) -> dict[str, int]:
-    return {
-        name: int(count)
-        for name, count in re.findall(r"^\s+(\S+)\s+(\d+)$", stat_text, re.MULTILINE)
-    }
+def cell_counts(stat_json: Path) -> dict[str, int]:
+    counts = json.loads(stat_json.read_text())["design"]["num_cells_by_type"]
+    return {name: int(count) for name, count in counts.items()}
 
 
 def sum_cells(cells: dict[str, int], name_pattern: str) -> int:
-    return sum(
+    total = sum(
         count for name, count in cells.items() if re.fullmatch(name_pattern, name)
     )
+    if total == 0:
+        raise RuntimeError(f"no {name_pattern} cells in {sorted(cells)}")
+    return total
 
 
 def place_and_route(work_dir: Path, device: dict, seed: int) -> float:

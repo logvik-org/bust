@@ -27,7 +27,7 @@ The run list is `bench/runs.json`.
 
 ## How the numbers are obtained
 
-- Synthesis: GHDL reads the VHDL (`--std=08 -frelaxed -fsynopsys`) through the GHDL Yosys plugin. Yosys runs `synth_xilinx -family xc7 -flatten` for the xc7 columns and `synth_ecp5` for the ECP5 columns. LUT counts add up all `LUT1` to `LUT6` (xc7) or `LUT4` (ECP5) cells. FF counts add up all `FD*` (xc7) or `TRELLIS_FF` (ECP5) cells.
+- Synthesis: GHDL reads the VHDL (`--std=08 -frelaxed -fsynopsys`) through the GHDL Yosys plugin. Yosys runs `synth_xilinx -family xc7 -flatten` for the xc7 columns and `synth_ecp5` for the ECP5 columns. LUT counts add up all `LUT1` to `LUT6` (xc7) or `LUT4` (ECP5) cells. Yosys also leaves xc7 `INV` cells, which are not counted, since vendor tools normally merge them into neighbouring LUTs. FF counts add up all `FD*` (xc7) or `TRELLIS_FF` (ECP5) cells.
 - Place and route: `nextpnr-ecp5` for the LFE5U-85F, package CABGA756, speed grade 8, out of context (`--out-of-context`, so I/O pins do not limit timing), with a 400 MHz target so the tool reports the highest frequency it reaches. It runs once for each of the seeds 1 to 5, and the table shows the median Fmax. Every seed's result is in `bench/baseline.json`.
 - Latency is the number of clock cycles from the cycle the endpoint accepts a request to the cycle it gives the response, as documented in [Buses](buses.md). It is not measured by the benchmark.
 - Tools: the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) release pinned in `.github/actions/oss-cad-suite/action.yml`. The IPBus endpoint uses `ipbus_package.vhd` from the [IPBus firmware](https://github.com/ipbus/ipbus-firmware) at tag v1.16, checked against a fixed SHA-256.
