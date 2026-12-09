@@ -14,136 +14,136 @@
       5
     ],
     "tools": {
-      "yosys": "Yosys 0.33 (git sha1 2584903a060)",
-      "ghdl": "GHDL 4.1.0 (Ubuntu 4.1.0+dfsg-0ubuntu2.1) [Dunoon edition]",
-      "nextpnr-ecp5": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version 0.6-3build5)"
+      "yosys": "Yosys 0.71+164 (git sha1 9e75a4385, Release, Clang /usr/bin/clang++ 21.1.8)",
+      "ghdl": "GHDL 7.0.0-dev (6.0.0.r795.gcaeeb5f29.dirty) [Dunoon edition]",
+      "nextpnr-ecp5": "\"nextpnr-ecp5\" -- Next Generation Place and Route (Version nextpnr-0.11.1-144-g2b232794)"
     }
   },
   "runs": {
     "hdl_registers": {
-      "xc7_lut": 376,
+      "xc7_lut": 311,
       "xc7_ff": 367,
-      "ecp5_lut4": 1067,
+      "ecp5_lut4": 842,
       "ecp5_ff": 367,
-      "fmax_mhz_median": 124.9,
+      "fmax_mhz_median": 155.6,
       "fmax_mhz_per_seed": [
-        123.5,
-        126.2,
-        128.1,
-        121.0,
-        124.9
+        155.7,
+        150.3,
+        156.2,
+        147.9,
+        155.6
       ],
       "latency_cycles": 1,
       "description": "hdl-registers benchmark map, AXI4-Lite, bust defaults"
     },
     "hdl_registers_no_base_check": {
-      "xc7_lut": 269,
+      "xc7_lut": 261,
       "xc7_ff": 357,
-      "ecp5_lut4": 1100,
+      "ecp5_lut4": 999,
       "ecp5_ff": 357,
-      "fmax_mhz_median": 130.0,
+      "fmax_mhz_median": 152.0,
       "fmax_mhz_per_seed": [
-        130.0,
-        126.2,
-        124.9,
-        134.0,
-        130.0
+        156.9,
+        152.0,
+        149.5,
+        151.1,
+        158.2
       ],
       "latency_cycles": 1,
       "description": "Same map with G_CHECK_BASE_ADDRESS=false, like for like with the other tools"
     },
     "all_features_axi": {
-      "xc7_lut": 340,
-      "xc7_ff": 238,
-      "ecp5_lut4": 792,
-      "ecp5_ff": 238,
-      "fmax_mhz_median": 127.1,
+      "xc7_lut": 347,
+      "xc7_ff": 234,
+      "ecp5_lut4": 601,
+      "ecp5_ff": 234,
+      "fmax_mhz_median": 143.4,
       "fmax_mhz_per_seed": [
-        123.9,
-        127.0,
-        129.3,
-        128.1,
-        127.1
+        143.4,
+        147.3,
+        142.7,
+        143.5,
+        135.1
       ],
       "latency_cycles": 1,
       "description": "Every access mode, AXI4-Lite"
     },
     "all_features_apb": {
-      "xc7_lut": 219,
-      "xc7_ff": 165,
-      "ecp5_lut4": 504,
-      "ecp5_ff": 165,
-      "fmax_mhz_median": 259.9,
+      "xc7_lut": 225,
+      "xc7_ff": 161,
+      "ecp5_lut4": 433,
+      "ecp5_ff": 161,
+      "fmax_mhz_median": 265.9,
       "fmax_mhz_per_seed": [
-        258.4,
-        259.9,
-        244.4,
-        261.9,
-        264.1
+        279.3,
+        274.1,
+        238.5,
+        252.3,
+        265.9
       ],
       "latency_cycles": 1,
       "description": "Every access mode, APB"
     },
     "all_features_avalon": {
-      "xc7_lut": 209,
-      "xc7_ff": 164,
-      "ecp5_lut4": 344,
-      "ecp5_ff": 164,
-      "fmax_mhz_median": 291.4,
+      "xc7_lut": 226,
+      "xc7_ff": 160,
+      "ecp5_lut4": 405,
+      "ecp5_ff": 160,
+      "fmax_mhz_median": 273.8,
       "fmax_mhz_per_seed": [
-        306.3,
-        269.0,
-        296.4,
-        281.0,
-        291.4
+        279.5,
+        258.1,
+        267.3,
+        284.7,
+        273.8
       ],
       "latency_cycles": 1,
       "description": "Every access mode, Avalon-MM"
     },
     "all_features_wishbone": {
-      "xc7_lut": 205,
-      "xc7_ff": 164,
-      "ecp5_lut4": 358,
-      "ecp5_ff": 164,
-      "fmax_mhz_median": 298.4,
+      "xc7_lut": 229,
+      "xc7_ff": 160,
+      "ecp5_lut4": 335,
+      "ecp5_ff": 160,
+      "fmax_mhz_median": 283.8,
       "fmax_mhz_per_seed": [
-        310.8,
-        288.3,
-        280.7,
-        318.9,
-        298.4
+        289.0,
+        298.5,
+        283.8,
+        273.3,
+        282.0
       ],
       "latency_cycles": 1,
       "description": "Every access mode, Wishbone B4 classic"
     },
     "all_features_ipbus": {
-      "xc7_lut": 231,
-      "xc7_ff": 164,
-      "ecp5_lut4": 446,
-      "ecp5_ff": 164,
-      "fmax_mhz_median": 266.5,
+      "xc7_lut": 219,
+      "xc7_ff": 160,
+      "ecp5_lut4": 397,
+      "ecp5_ff": 160,
+      "fmax_mhz_median": 272.6,
       "fmax_mhz_per_seed": [
-        260.9,
-        266.5,
-        270.7,
-        282.3,
-        260.6
+        257.6,
+        283.8,
+        272.6,
+        278.6,
+        265.4
       ],
       "latency_cycles": 1,
       "description": "Every access mode, IPBus"
     },
     "all_features_sbi": {
-      "xc7_lut": 209,
-      "xc7_ff": 164,
-      "ecp5_lut4": 344,
-      "ecp5_ff": 164,
-      "fmax_mhz_median": 295.4,
+      "xc7_lut": 226,
+      "xc7_ff": 160,
+      "ecp5_lut4": 390,
+      "ecp5_ff": 160,
+      "fmax_mhz_median": 275.0,
       "fmax_mhz_per_seed": [
-        290.5,
-        288.4,
-        310.3,
-        295.4,
-        304.0
+        280.8,
+        274.2,
+        273.3,
+        275.0,
+        289.3
       ],
       "latency_cycles": 1,
       "description": "Every access mode, SBI"
