@@ -49,6 +49,9 @@ jobs:
             --work-dir "$RUNNER_TEMP/bench" \
             --results "$RUNNER_TEMP/bench-results.json" \
             --summary "$GITHUB_STEP_SUMMARY"
+      - name: Print the results for bench/baseline.json
+        if: always()
+        run: cat "$RUNNER_TEMP/bench-results.json"
       - if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
