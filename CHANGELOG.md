@@ -11,6 +11,7 @@ the git log and on [PyPI](https://pypi.org/project/bust/#history).
 
 ### Changed
 - bust compiles each template once per process instead of on every call. Generating the VHDL of a register map again in the same process takes a few milliseconds instead of about 160 ms.
+- The wheel ships bust's templates precompiled, so a fresh `bust` run no longer compiles them first. bust falls back to the `.j2` files in a source checkout, or when the installed Jinja is not the version the wheel was built with.
 
 ## [1.1.0]
 

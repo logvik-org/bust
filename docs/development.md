@@ -32,6 +32,8 @@ wheel, checks that the wheel generates the same files under Pyodide as under
 CPython, runs the pre-commit hooks and simulates the generated VHDL. A pull
 request needs all of it green.
 
+The wheel ships the templates precompiled (see `setup.py`). A source checkout and an editable install compile the `.j2` files when they are first used, so template edits show up without a rebuild.
+
 When a change to `bust/` makes generation slower or faster on purpose, run `python bench/generation_time.py --update` on Python 3.13 and commit the new baseline. CI compares against it on Python 3.13, and fails only if the median of 20 runs is over twice the baseline in three attempts in a row.
 
 To run the Pyodide check locally, with Node.js 18 or newer:
