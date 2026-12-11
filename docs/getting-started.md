@@ -221,13 +221,16 @@ it checks and how to run it.
 
 ## Change the register map
 
-Edit the JSON and run bust again. Without `-f`, bust asks before it overwrites
-each existing file. With `-f` it overwrites them all:
+Edit the JSON and run bust again. bust rewrites only the files whose content
+changed, so unchanged files keep their time and your tools rebuild only what
+changed:
 
 ```bash
-bust timer.json -o out -f
+bust timer.json -o out
 ```
 
-Every generated file is regenerated. `timer.vhd` is yours and stays as it is.
+bust keeps a generated file that you edited by hand and exits with status 1. Add `-f` to overwrite it. See [Existing files](command-line.md#existing-files).
+
+`timer.vhd` is yours and stays as it is.
 It connects `to_hw` and `from_hw` as whole records, so new registers and fields
 need no change to it.

@@ -9,7 +9,14 @@ the git log and on [PyPI](https://pypi.org/project/bust/#history).
 
 ## [Unreleased]
 
+### Added
+- `bust.write_files` writes the files of a register map and returns the paths it wrote. With an unchanged register map it reads only the stamps of the files and returns in about 0.2 ms, so build and simulation scripts can call it before every run.
+
 ### Changed
+- bust writes a generated file only when its content changed, so file times stay put and tools rebuild only what changed. It no longer asks before it overwrites its own files, with or without a terminal.
+- Every generated file starts with a stamp with the time its content last changed, a hash of the register map and a hash of the file. The Markdown, LaTeX and IPBus XML files get one too.
+- bust keeps a generated file that was edited by hand, or has no stamp, writes the rest and exits with status 1. `-f` overwrites it. Files from bust 1.1 have no stamp, so run bust once with `-f` after upgrading.
+- The PDF is built only when the `.tex` file changed or the PDF is missing.
 - bust compiles each template once per process instead of on every call. Generating the VHDL of a register map again in the same process takes a few milliseconds instead of about 160 ms.
 - The wheel ships bust's templates precompiled, so a fresh `bust` run no longer compiles them first. bust falls back to the `.j2` files in a source checkout, or when the installed Jinja is not the version the wheel was built with.
 

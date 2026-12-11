@@ -27,7 +27,7 @@ from bust.generators import (
     GeneratorFactory,
 )
 from bust.bundle import bundle_zip
-from bust.generation import generate_files
+from bust.generation import generate_files, write_files
 
 __all__ = [
     "Module",
@@ -40,5 +40,6 @@ __all__ = [
     "DocumentationGenerator",
     "GeneratorFactory",
     "generate_files",
+    "write_files",
     "bundle_zip",
 ]

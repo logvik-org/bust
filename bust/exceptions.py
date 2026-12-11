@@ -151,3 +151,16 @@ class InvalidFieldFormat(RuntimeError):
         """
         msg = "Invalid field format: " + msg
         super().__init__(msg)
+
+
+class EditedOutputError(FileExistsError):
+    """Raised when bust did not overwrite generated files that were changed
+    after bust wrote them, or that carry no bust stamp."""
+
+    def __init__(self, paths):
+        self.paths = list(paths)
+        super().__init__(
+            "bust did not overwrite "
+            + ", ".join(self.paths)
+            + ". Run bust with -f to overwrite them."
+        )

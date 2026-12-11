@@ -489,8 +489,9 @@ as it is, as in [Instantiate the module](#instantiate-the-module), or make it
 your module: add your own generics, ports and logic, and turn `to_hw` and
 `from_hw` into signals inside it.
 
-Run bust again after you change the register map. It regenerates every other
-file, and asks before it overwrites one unless you add `-f`. `<module>.vhd`
+Run bust again after you change the register map. It rewrites the other files
+whose content changed, and keeps any that were edited by hand unless you add
+`-f`. `<module>.vhd`
 needs no change for new registers or fields, because it connects `to_hw` and
 `from_hw` as whole records. It needs one when you change the bus type, which
 changes the bus ports, or when the module gets its first `to_hw` or `from_hw`
